@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>鲜果铺 · 库存簿 — Fresh Fruit Inventory</title>
+<link rel="stylesheet" href="css/base.css?v=11" />
+<link rel="stylesheet" href="css/components.css?v=11" />
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Masthead -->
+  <header class="masthead">
+    <div class="mast-top">
+      <div class="mast-meta">No. <b>01</b> · 鲜果铺 · Vol. MMXXVI</div>
+      <div class="mast-vol">每日鲜进 · Daily Fresh Ledger</div>
+    </div>
+    <div class="mast-title-row">
+      <h1 class="mast-title">
+        鲜果<span class="accent">铺</span>
+        <span class="leaf">·</span>库存簿
+      </h1>
+      <p class="mast-tagline">
+        一份<span class="underline">轻量</span>的水果实录 ——<br />
+        记图、记价、记余量，<br />
+        小店日常，尽在一页。
+      </p>
+    </div>
+  </header>
+
+  <!-- Toolbar · 专业零售操作面板 -->
+  <div class="toolbar">
+    <!-- Row 1: 搜索 + KPI 看板 + 备份状态 -->
+    <div class="toolbar-row toolbar-row-top">
+      <div class="search" title="按名称 / 拉丁学名 / 产地 / 备注关键词搜索水果">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索水果：名称 / 产地 / 备注…  ( Ctrl+K 聚焦 )" autocomplete="off" />
+        <kbd class="kbd">Ctrl K</kbd>
+      </div>
+
+      <div class="kpi-board" role="group" aria-label="关键运营指标">
+        <!-- 运营类指标 -->
+        <div class="kpi kpi-ops" title="水果品类数（SKU）· 当前记录了多少种水果">
+          <div class="kpi-label">品项</div>
+          <div class="kpi-value"><span id="statCount">0</span><em>SKU</em></div>
+        </div>
+        <div class="kpi kpi-ops" title="总库存件数 · 所有水果剩余库存件数相加">
+          <div class="kpi-label">库存</div>
+          <div class="kpi-value"><span id="statStock">0</span><em>件</em></div>
+        </div>
+        <div class="kpi-sep" aria-hidden="true"></div>
+        <!-- 财务类指标 -->
+        <div class="kpi kpi-fin" title="库存估值 = Σ(售价 × 剩余库存) · 参考非实际成交价">
+          <div class="kpi-label">估值</div>
+          <div class="kpi-value"><span class="currency">¥</span><span id="statValue">0</span></div>
+        </div>
+        <div class="kpi kpi-fin kpi-cost" title="库存总成本 = Σ(批次加权平均成本 × 剩余库存)">
+          <div class="kpi-label">成本</div>
+          <div class="kpi-value"><span class="currency">¥</span><span id="statCost">0</span></div>
+        </div>
+        <div class="kpi kpi-fin kpi-gm" title="预估毛利 = 库存估值 − 库存总成本；GM% = 预估毛利 ÷ 库存估值">
+          <div class="kpi-label">预估毛利 <small id="statGM" class="kpi-sub"></small></div>
+          <div class="kpi-value"><span class="currency">¥</span><span id="statProfit">0</span></div>
+        </div>
+      </div>
+
+      <!-- （备份状态胶囊已移除：状态角标内嵌到「导出」按钮，KPI 行保留纯数字） -->
+    </div>
+
+    <!-- Row 2: 操作区（按用户指定顺序 + 留白间隔分组） -->
+    <div class="toolbar-row toolbar-row-bottom">
+      <!-- 段 1 · 日常操作核心：新增 / 撤销 / 重做 -->
+      <button class="btn btn-primary btn-lg" id="btnAdd" title="新增水果档案 · 快捷键 N">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+        <span class="btn-label">新增水果</span>
+        <kbd class="btn-kbd">N</kbd>
+      </button>
+      <button class="btn btn-ghost btn-icon" id="btnUndo" title="撤销 · Ctrl+Z" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14l-4-4 4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 10h9a5 5 0 0 1 0 10h-1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn btn-ghost btn-icon" id="btnRedo" title="重做 · Ctrl+Y" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l4-4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 10h-9a5 5 0 0 0 0 10h1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="tool-divider" aria-hidden="true"></span>
+      <!-- 段 2 · 批量 & 数据：AI 导入 / 导入 / 导出 -->
+      <button class="btn btn-ghost" id="btnAi" title="AI 批量导入：粘贴清单（一行一种水果）批量入库">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7" stroke-linecap="round"/><path d="M18 14l2 4-2 4" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></svg>
+        AI 批量导入
+      </button>
+      <label class="btn btn-ghost" for="importFile" title="导入 JSON · 支持「合并」或「覆盖」双模式">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9m0 0 4 4m-4-4-4 4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2" stroke-linecap="round"/></svg>
+        导入
+      </label>
+      <input type="file" id="importFile" accept="application/json" class="hidden" />
+      <button class="btn btn-ghost btn-export" id="btnExport" title="导出 JSON 备份（水果档案 + 流水 + 批次）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"/></svg>
+        <span class="btn-label">导出</span>
+        <span class="export-state"></span>
+        <span class="export-badge" aria-hidden="true" hidden></span>
+      </button>
+      <!-- 间隔 -->
+      <span class="tool-spacer" aria-hidden="true"></span>
+      <!-- 段 3 · 今日运营 & 盘点：今日提醒 / 盘点表 / 进货建议 -->
+      <button class="btn btn-ghost btn-tone-amber" id="btnDailyBrief" title="今日提醒：临期 / 过期 + 备份提醒">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/><path d="M9 2h6" stroke-linecap="round"/></svg>
+        今日提醒
+      </button>
+      <button class="btn btn-ghost" id="btnStocktake" title="库存盘点表：可打印 / 导出 PDF">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke-linecap="round"/></svg>
+        盘点表
+      </button>
+      <button class="btn btn-ghost btn-tone-leaf" id="btnReplenish" title="进货建议：按 7 日均销量算可售天数">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-9 4 18 3-9h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        进货建议
+      </button>
+      <!-- 间隔 -->
+      <span class="tool-spacer" aria-hidden="true"></span>
+      <!-- 段 4 · 辅助：示例数据 -->
+      <button class="btn btn-ghost btn-tone-gold" id="btnDemo" title="加载示例数据：14 种水果 + 模拟流水批次">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 6.9H21l-5.4 4 2 7-5.6-4.1L6.4 20l2-7-5.4-4h6.6z" stroke-linejoin="round"/></svg>
+        示例数据
+      </button>
+    </div>
+  </div>
+
+  <!-- Warning dashboard -->
+  <div class="warn-bar" id="warnBar">
+    <button class="warn-chip" data-warn="low" title="低库存：当前库存 ≤ 阈值（默认 10 件/可在编辑里自定义）。点击筛选出需要补货的商品">
+      <span class="wc-dot low"></span>
+      <span class="wc-label">低库存</span>
+      <b class="wc-num" id="wcLow">0</b>
+    </button>
+    <button class="warn-chip" data-warn="soon" title="临期：2 天内到期的批次（含剩余 1–2 天）。点击筛选建议优先售卖/折价">
+      <span class="wc-dot soon"></span>
+      <span class="wc-label">临期</span>
+      <b class="wc-num" id="wcSoon">0</b>
+    </button>
+    <button class="warn-chip" data-warn="expired" title="已过期：有批次超过保质期。点击筛选需下架/报损的商品">
+      <span class="wc-dot expired"></span>
+      <span class="wc-label">过期</span>
+      <b class="wc-num" id="wcExpired">0</b>
+    </button>
+    <button class="warn-chip reset hidden" id="warnReset" title="取消当前预警筛选，恢复显示全部商品">✕ 取消筛选</button>
+    <div class="warn-bar-spacer"></div>
+    <span class="warn-hint" id="warnHint" title="预警规则：低库存=库存≤阈值；临期=2天内到期；关注=3-5天内到期；过期=已超保质期"></span>
+  </div>
+
+  <!-- Section tabs -->
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab active" data-tab="shelf" role="tab" aria-selected="true">
+      <span class="tab-no">01</span>今日货架
+    </button>
+    <button class="tab" data-tab="ledger" role="tab" aria-selected="false">
+      <span class="tab-no">02</span>库存流水
+      <span class="tab-badge" id="tabBadgeLedger">0</span>
+    </button>
+    <button class="tab" data-tab="batches" role="tab" aria-selected="false" title="按批次管理：查保质期、临期报损、延长保质期">
+      <span class="tab-no">03</span>批次管理
+      <span class="tab-badge danger" id="tabBadgeBatches">0</span>
+    </button>
+    <span class="tabs-rule"></span>
+  </nav>
+
+  <!-- Shelf view -->
+  <section class="view active" id="view-shelf" role="tabpanel">
+    <div class="sec-head">
+      <h2>今日货架</h2>
+      <span class="rule"></span>
+      <span class="count" id="secCount">— 0 件 —</span>
+      <button class="btn btn-ghost btn-sm" id="dailyBtn" title="查看今日售卖清单 + 日结汇总（售出件数/金额/成本/毛利），可一键复制">📋 今日日结</button>
+    </div>
+    <main class="grid" id="grid"></main>
+  </section>
+
+  <!-- Ledger view -->
+  <section class="view" id="view-ledger" role="tabpanel" hidden>
+    <!-- Daily summary -->
+    <div class="ledger-summary" id="ledgerSummary"></div>
+
+    <div class="sec-head">
+      <h2>库存流水</h2>
+      <span class="rule"></span>
+      <span class="count" id="ledgerCount">— 0 条 —</span>
+    </div>
+
+    <!-- Ledger filters -->
+    <div class="ledger-filters">
+      <div class="field" style="flex:1.5;min-width:160px">
+        <label>搜索</label>
+        <input type="text" id="ledgerSearch" placeholder="搜商品名 / 备注…" style="padding:7px 10px;font-size:13px;border-radius:7px;border:1.25px solid var(--border-strong);background:var(--paper-2);color:var(--ink);font-family:var(--sans);width:100%" />
+      </div>
+      <div class="field" style="flex:1;min-width:130px">
+        <label>商品筛选</label>
+        <select id="ledgerItemFilter"><option value="">全部商品</option></select>
+      </div>
+      <div class="field" style="flex:1;min-width:100px">
+        <label>类型</label>
+        <select id="ledgerTypeFilter">
+          <option value="">全部</option>
+          <option value="in">进货</option>
+          <option value="out">售卖</option>
+          <option value="loss">损耗</option>
+          <option value="adj">编辑调整</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1;min-width:120px">
+        <label>日期</label>
+        <select id="ledgerDateFilter">
+          <option value="">全部</option>
+          <option value="today">今天</option>
+          <option value="7d">最近 7 天</option>
+          <option value="30d">最近 30 天</option>
+          <option value="custom">自定义…</option>
+        </select>
+      </div>
+      <div class="field" id="ledgerCustomDate" style="display:none;gap:4px">
+        <label>起止日期</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="date" id="ledgerDateFrom" style="padding:6px 8px;font-size:12px;border-radius:6px;border:1.25px solid var(--border-strong);background:var(--paper-2);color:var(--ink)" />
+          <span style="color:var(--muted);font-size:12px">→</span>
+          <input type="date" id="ledgerDateTo" style="padding:6px 8px;font-size:12px;border-radius:6px;border:1.25px solid var(--border-strong);background:var(--paper-2);color:var(--ink)" />
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="ledgerExport">导出流水</button>
+      <button class="btn btn-ghost btn-sm" id="ledgerClear" style="border-color:var(--berry);color:var(--berry)">清空流水</button>
+    </div>
+
+    <!-- Ledger subtotal (sticky above the list) -->
+    <div class="ledger-subtotal" id="ledgerSubtotal"></div>
+
+    <!-- Ledger list -->
+    <div class="ledger-list" id="ledgerList"></div>
+  </section>
+
+  <!-- Batches view -->
+  <section class="view" id="view-batches" role="tabpanel" hidden>
+    <!-- Batch dashboard (stats) -->
+    <div class="batch-summary" id="batchSummary"></div>
+
+    <div class="sec-head">
+      <h2>批次管理</h2>
+      <span class="rule"></span>
+      <span class="count" id="batchCount">— 0 条 —</span>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="batch-bar" id="batchBar">
+      <div class="search" title="按商品名 / 学名 / 批次备注搜索">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+        <input id="batchSearch" type="search" placeholder="搜商品 / 批次备注…" autocomplete="off" />
+      </div>
+      <button class="warn-chip" data-batch-filter="all" title="显示全部批次（含已售罄）">
+        <span class="wc-dot" style="background:var(--ink)"></span>
+        <span class="wc-label">全部</span>
+        <b class="wc-num" id="bfAll">0</b>
+      </button>
+      <button class="warn-chip active" data-batch-filter="active" title="显示库存 > 0 的批次">
+        <span class="wc-dot" style="background:var(--leaf)"></span>
+        <span class="wc-label">在库</span>
+        <b class="wc-num" id="bfActive">0</b>
+      </button>
+      <button class="warn-chip" data-batch-filter="expired" title="已过期批次（建议报损）">
+        <span class="wc-dot expired"></span>
+        <span class="wc-label">过期</span>
+        <b class="wc-num" id="bfExpired">0</b>
+      </button>
+      <button class="warn-chip" data-batch-filter="soon" title="2 天内到期（临期，建议优先售卖）">
+        <span class="wc-dot soon"></span>
+        <span class="wc-label">临期</span>
+        <b class="wc-num" id="bfSoon">0</b>
+      </button>
+      <button class="warn-chip" data-batch-filter="watch" title="3–5 天内到期（需要关注）">
+        <span class="wc-dot" style="background:var(--amber-soft);border:1px solid var(--amber)"></span>
+        <span class="wc-label">关注</span>
+        <b class="wc-num" id="bfWatch">0</b>
+      </button>
+      <button class="warn-chip reset hidden" id="batchFilterReset" title="恢复默认筛选">✕ 取消筛选</button>
+      <div class="warn-bar-spacer"></div>
+      <span class="warn-hint" id="batchHint">按剩余天数排序 · 最紧急置顶</span>
+      <button class="btn btn-citrus btn-sm" id="btnNewBatch" title="为商品新增一个批次：填数量/保质期/入库日期/进价">+ 新增批次</button>
+    </div>
+
+    <!-- Batch table -->
+    <div class="batch-wrap">
+      <table class="batch-table" id="batchTable">
+        <thead>
+          <tr>
+            <th style="width:24%;text-align:left">商品 · Fruit</th>
+            <th style="width:9%;text-align:right">数量</th>
+            <th style="width:9%;text-align:right">进价</th>
+            <th style="width:9%;text-align:right">售价</th>
+            <th style="width:12%;text-align:center">入库日期</th>
+            <th style="width:10%;text-align:center">保质期</th>
+            <th style="width:12%;text-align:center">过期日期</th>
+            <th style="width:15%;text-align:center">状态</th>
+            <th style="width:min(200px,20%);text-align:right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="batchTbody"></tbody>
+      </table>
+      <div class="empty hidden" id="batchEmpty">
+        <div class="empty-emoji">🍊</div>
+        <h4>还没有批次记录</h4>
+        <p>在「今日货架」对水果点 <b>批量调整 → 进货</b>，填保质期后会自动生成批次。</p>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- Colophon -->
+  <footer class="colophon">
+    <div>
+      数据保存于浏览器本地 (localStorage) · 可随时导出 JSON 备份<br />
+      <span style="opacity:.7">Made for small fruit shops — 鲜果铺库存簿</span>
+    </div>
+    <div class="stamp">EST · 鲜果铺 · 2026</div>
+  </footer>
+</div>
+
+<!-- Edit / Add Modal -->
+<div class="backdrop" id="editModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="editEyebrow">新条目 · New Entry</div>
+        <h3 id="editTitle">录入<span class="accent">鲜果</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field" id="imgFieldWrap">
+        <label>
+          水果图片 · <span class="opt">可选 / 三选一</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnConnectFolder" style="margin-left:auto;padding:4px 9px;font-size:11px">
+            <span id="folderIcon">📁</span> <span id="folderLabel">连接 images 文件夹</span>
+          </button>
+        </label>
+        <div class="img-uploader" id="imgUploader">
+          <div class="upload-icon">+</div>
+          <div class="upload-text"><b>点击上传</b> 或拖拽图片至此 · 也可 Ctrl+V 粘贴</div>
+        </div>
+        <div class="img-preview hidden" id="imgPreview">
+          <img id="imgPreviewImg" alt="预览" />
+          <button class="img-preview-clear" id="imgClear">清除</button>
+        </div>
+        <input type="file" id="imgFile" accept="image/*" class="hidden" />
+        <div class="field-row" style="grid-template-columns:1fr auto;align-items:end;gap:8px">
+          <input id="fImgName" type="text" placeholder="文件名：fuji.jpg（自动归入 images/）" style="margin-top:8px" />
+          <label class="btn btn-ghost btn-sm" for="imgPick" style="white-space:nowrap;padding:8px 12px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M12 21V9m0 0 4 4m-4-4-4 4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2" stroke-linecap="round"/></svg>
+            选图入库
+          </label>
+          <input type="file" id="imgPick" accept="image/*" class="hidden" />
+        </div>
+        <div class="field-hint" id="imgHint">已连接文件夹时，<b>上传 / 选图入库</b> 会自动把图片保存到 <code>images/</code> 并只存文件名；否则回退为内嵌 base64。下方填文件名则直接引用 <code>images/文件名</code>。迁移时连同 <code>images/</code> 文件夹一起复制。</div>
+      </div>
+
+      <div class="field">
+        <label>名称 · Fruit Name <span style="color:var(--berry)">*</span></label>
+        <input id="fName" type="text" placeholder="例：烟台红富士" />
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>单价 · Unit Price <span style="color:var(--berry)">*</span></label>
+          <input id="fPrice" type="number" min="0" step="0.1" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>单位 · Unit</label>
+          <input id="fUnit" type="text" placeholder="500g / 个 / 筐" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>参考成本价 · Cost <span class="opt">进价/单位，留空自动估 ≈60%售价</span></label>
+          <input id="fCost" type="number" min="0" step="0.01" placeholder="0.00" />
+          <div class="field-hint" id="fCostHint">用于计算毛利率</div>
+        </div>
+        <div class="field">
+          <label>毛利率 · Gross Margin</label>
+          <input id="fMargin" type="text" readonly placeholder="—" style="font-family:var(--mono);background:var(--cream);cursor:not-allowed" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>当前库存 · Stock <span style="color:var(--berry)">*</span></label>
+          <input id="fStock" type="number" min="0" step="1" placeholder="0" />
+        </div>
+        <div class="field">
+          <label>低库存阈值 · Low Alert</label>
+          <input id="fThreshold" type="number" min="0" step="1" placeholder="10" />
+          <div class="field-hint">低于或等于该值时，卡片标红提醒</div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>默认保质期(天) · Shelf Life</label>
+          <input id="fShelfLife" type="number" min="0" step="1" placeholder="7" />
+          <div class="field-hint">用于进货时自动生成批次保质期</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>批次管理 · Batches <span class="opt">数量/入库日/保质期/进价，先进先出扣减</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnAddBatch" style="margin-left:auto;padding:4px 9px;font-size:11px">+ 新增批次</button>
+        </label>
+        <div id="batchesList" style="display:flex;flex-direction:column;gap:6px"></div>
+        <div class="field-hint">进货录入后会自动新建批次（可填本次进价）。可手动补录历史批次。</div>
+      </div>
+
+      <div class="field">
+        <label>备注 · Notes <span class="opt">产地、损耗提示等</span></label>
+        <textarea id="fNote" placeholder="例：山东烟台 · 易磕碰损耗，建议轻放"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="saveBtn">保存条目</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI Batch Import Modal -->
+<div class="backdrop" id="aiModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow">AI 友好 · Batch Import</div>
+        <h3>批量<span class="accent">入库</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="ai-hint">
+        把 AI 生成的采购清单 / 库存表直接粘贴到下方文本框。支持灵活格式，每行一条，例如：
+        <code>烟台红富士, 3.5/500g, 80, 山东烟台脆甜
+新疆哈密瓜 8元/个 库存20 新疆吐鲁番
+香蕉,2.5,50,云南</code>
+        <br />解析后可预览，确认后写入库存。
+      </div>
+      <div class="field">
+        <label>粘贴文本 · Paste Text</label>
+        <textarea id="aiText" rows="10" placeholder="在此粘贴 AI 生成的清单…"></textarea>
+        <div class="parse-status hidden" id="parseStatus">
+          <span class="dot"></span>
+          <span id="parseMsg"></span>
+        </div>
+      </div>
+      <div class="field hidden" id="previewWrap">
+        <label>预览 · Parsed <span id="previewCount" class="opt"></span></label>
+        <div id="previewList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding:4px"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-ghost" id="parseBtn">解析</button>
+      <button class="btn btn-primary" id="aiSaveBtn">写入库存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal (replaces native confirm) -->
+<div class="backdrop" id="confirmModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:380px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="confirmEyebrow">请确认</div>
+        <h3 id="confirmTitle">确认操作</h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmBody" style="color:var(--muted);line-height:1.6;margin:0"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="confirmOk" style="background:var(--berry)">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Mode Modal (导入模式选择：合并 / 覆盖) -->
+<div class="backdrop" id="importModeModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="importModeEyebrow">导入 JSON</div>
+        <h3 id="importModeTitle">选择导入方式</h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <p id="importModeSummary" style="color:var(--muted);line-height:1.6;margin:0 0 16px"></p>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="btn btn-ghost" id="importMergeBtn" style="justify-content:flex-start;padding:12px 16px;border-color:var(--leaf)">
+          <div style="text-align:left">
+            <div style="font-weight:700;color:var(--leaf)">⊕ 合并到当前库存</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px">按名称匹配：同名商品累加库存 + 新增批次，新商品直接添加</div>
+          </div>
+        </button>
+        <button class="btn btn-ghost" id="importOverwriteBtn" style="justify-content:flex-start;padding:12px 16px;border-color:var(--berry)">
+          <div style="text-align:left">
+            <div style="font-weight:700;color:var(--berry)">⤴ 覆盖当前数据</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px">清空当前所有商品和流水，替换为导入数据（需二次确认）</div>
+          </div>
+        </button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Sell Modal (快速售卖 + 价签小票) -->
+<div class="backdrop" id="sellModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:380px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="sellEyebrow">快速售卖 · Quick Sell</div>
+        <h3 id="sellTitle">售卖<span class="accent">结算</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 12px;background:var(--surface-muted);border-radius:8px">
+        <div id="sellImg" style="width:44px;height:44px;border-radius:8px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;color:var(--muted);flex-shrink:0"></div>
+        <div style="flex:1;min-width:0">
+          <div id="sellName" style="font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+          <div style="font-size:12px;color:var(--muted)">售价 <b id="sellPrice" style="color:var(--ink)"></b> · 库存 <b id="sellStock" style="color:var(--ink)"></b></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>售卖数量 · Quantity</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-ghost btn-sm" id="sellMinus" style="width:36px;height:40px;font-size:18px;padding:0">−</button>
+          <input type="number" id="sellNum" min="1" value="1" style="text-align:center;font-size:18px;font-weight:600;height:40px" />
+          <button class="btn btn-ghost btn-sm" id="sellPlus" style="width:36px;height:40px;font-size:18px;padding:0">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>促销与折扣 · Promotion (可选)</label>
+        <div class="promo-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <button type="button" class="btn btn-ghost btn-sm promo-chip" data-promo="morning" data-discount="90" style="--pc:#d68b22;border-color:#d68b22;color:#a05c0a">
+            <span class="chip-tag">🌅</span> 早市价
+            <small>9 折</small>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm promo-chip" data-promo="member" data-discount="88" style="--pc:#7c55d9;border-color:#7c55d9;color:#5734ab">
+            <span class="chip-tag">🪪</span> 会员价
+            <small>8.8 折</small>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm promo-chip" data-promo="clearance" data-discount="70" style="--pc:#c2423b;border-color:#c2423b;color:#982020">
+            <span class="chip-tag">🧹</span> 尾货清仓
+            <small>7 折</small>
+          </button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:2px">
+          <div style="position:relative">
+            <input type="number" id="sellDiscount" min="0" max="100" step="0.1" placeholder="折扣 % (100 = 原价)" />
+            <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none">%</span>
+          </div>
+          <input type="number" id="sellAmount" placeholder="实收金额 (可选)" step="0.01" style="font-size:15px" />
+        </div>
+        <div id="sellPromoHint" style="font-size:11px;color:var(--muted);margin-top:4px;min-height:14px"></div>
+      </div>
+      <div id="sellPreview" style="padding:12px 14px;background:var(--surface-muted);border-radius:8px;margin-top:4px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>标签价 (应收)</span><span id="sellDueDefault">¥ 0.00</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:4px"><span id="sellDiscountLabel" style="color:var(--muted)">折扣</span><span id="sellDiscountAmt" style="color:var(--berry)">—</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:4px"><span>成本</span><span id="sellCost">¥ 0.00</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:700;margin-top:6px;padding-top:8px;border-top:1px dashed var(--border)">
+          <span>实收 · Final</span><span id="sellDue" style="color:var(--citrus-deep)">¥ 0.00</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-top:6px"><span>毛利</span><span id="sellProfit" style="color:var(--leaf)">¥ 0.00</span>
+          <span id="sellProfitPct" style="font-weight:500;font-size:11px;color:var(--muted);align-self:flex-end;margin-left:6px"></span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="sellOk" style="background:var(--leaf)">确认售卖</button>
+    </div>
+  </div>
+</div>
+
+<!-- Scenes Modal (场景选择) -->
+<div class="backdrop" id="scenesModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:620px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow">示例场景 · Demo Scenarios</div>
+        <h3>选择一个<span class="accent">示例场景</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <div style="padding:10px 18px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)">
+        👉 每个场景卡片下方的「浏览 JSON 文件」按钮会打开系统文件选择器，请定位到项目 <b>data/</b> 目录并选中同名的 <b>.json</b> 文件。
+      </div>
+      <div style="max-height:520px;overflow-y:auto;padding:14px 18px 4px">
+
+        <div class="scene-card" data-scene="01"
+          style="background:var(--surface-muted);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px">
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <div style="width:44px;height:44px;border-radius:10px;background:#d9ead3;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🍎</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <div style="font-weight:600;font-size:15px">标准社区水果店</div>
+                <span style="font-size:10px;padding:1px 7px;border-radius:999px;background:var(--border)">14 种商品</span>
+                <span style="font-size:10px;padding:1px 7px;border-radius:999px;background:#fef3c7;color:#92400e">平衡 · 入门首选</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px">中大型社区底商 · 有正常/临期/过期/低库存/售罄/滞销，功能全覆盖</div>
+              <div style="margin-top:10px;font-size:12px;line-height:1.8">
+                <div style="color:var(--muted);margin-bottom:2px">推荐练习：</div>
+                <div>• 货架卡片搜索/筛选 &nbsp;•&nbsp; 今日提醒自动弹出查看临期清单</div>
+                <div>• 快速售卖 2-3 件 + 今日日结 + 复制文本 &nbsp;•&nbsp; 批次 Tab 报损/延长</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:space-between;align-items:center">
+            <div style="font-size:11px;color:var(--muted)">文件：<code style="background:var(--surface);padding:1px 6px;border-radius:4px">data/01-标准水果店-14种商品.json</code></div>
+            <div>
+              <button class="btn btn-ghost btn-sm btn-scene-file" data-scene-file="data/01-标准水果店-14种商品.json">浏览 JSON 文件…</button>
+            </div>
+          </div>
+          <input type="file" accept=".json,application/json" data-scene-input="01" style="display:none" />
+        </div>
+
+        <div class="scene-card" data-scene="02"
+          style="background:var(--surface-muted);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px">
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <div style="width:44px;height:44px;border-radius:10px;background:#fce5cd;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🥭</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <div style="font-weight:600;font-size:15px">热带水果专营店</div>
+                <span style="font-size:10px;padding:1px 7px;border-radius:999px;background:var(--border)">10 种商品</span>
+                <span style="font-size:10px;padding:1px 7px;border-radius:999px;background:#fee2e2;color:#991b1b">高损耗 · 临期多</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px">菜市场热带果档 · 保质期普遍 2-7 天，每天必须处理临期+报损</div>
+              <div style="margin-top:10px;font-size:12px;line-height:1.8">
+                <div style="color:var(--muted);margin-bottom:2px">推荐练习：</div>
+                <div>• 今日提醒清单 + 预计损失金额 &nbsp;•&nbsp; 批次报损（部分报损预览金额）</div>
+                <div>• 延长保质期（冷藏转移） &nbsp;•&nbsp; 进货建议：看断货与滞销</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:space-between;align-items:center">
+            <div style="font-size:11px;color:var(--muted)">文件：<code style="background:var(--surface);padding:1px 6px;border-radius:4px">data/02-热带水果专营-短保质期.json</code></div>
+            <div>
+              <button class="btn btn-ghost btn-sm btn-scene-file" data-scene-file="data/02-热带水果专营-短保质期.json">浏览 JSON 文件…</button>
+            </div>
+          </div>
+          <input type="file" accept=".json,application/json" data-scene-input="02" style="display:none" />
+        </div>
+
+        <div class="scene-card" data-scene="03"
+          style="background:var(--surface-muted);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px">
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <div style="width:44px;height:44px;border-radius:10px;background:#cfe2f3;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🥤</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <div style="font-weight:600;font-size:15px">精品果切 &amp; 鲜榨</div>
+                <span style="font-size:10px;padding:1px 7px;border-radius:999px;background:var(--border)">12 种商品</span>
+                <span style="font-size:10px;padding:1px 7px;border-radius:999px;background:#d9ead3;color:#1b5e20">高毛利 · 高频售卖</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px">写字楼负一楼果切档 · 小份装/杯/盒，客单价 ¥15-35，每日进货 2-3 轮</div>
+              <div style="margin-top:10px;font-size:12px;line-height:1.8">
+                <div style="color:var(--muted);margin-bottom:2px">推荐练习：</div>
+                <div>• 快速售卖 3-5 笔 + 小票复制（观察高毛利）&nbsp;•&nbsp; 今日日结看毛利率</div>
+                <div>• 打印库存盘点表（观察「实盘数」列适合现场手写）</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:space-between;align-items:center">
+            <div style="font-size:11px;color:var(--muted)">文件：<code style="background:var(--surface);padding:1px 6px;border-radius:4px">data/03-精品果切鲜榨-高毛利.json</code></div>
+            <div>
+              <button class="btn btn-ghost btn-sm btn-scene-file" data-scene-file="data/03-精品果切鲜榨-高毛利.json">浏览 JSON 文件…</button>
+            </div>
+          </div>
+          <input type="file" accept=".json,application/json" data-scene-input="03" style="display:none" />
+        </div>
+
+      </div>
+      <div style="padding:10px 18px 16px;border-top:1px solid var(--border)">
+        <div style="font-size:11px;color:var(--muted);line-height:1.7">
+          💡 <b>自己写场景？</b> 复制任意一个 JSON 文件改名称、商品和批次即可。批次里的 <code>dateOff</code> 是相对今天的天数（负数=过去），任何时候打开都不会"过期"。
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Toast (小票弹出) -->
+<div class="backdrop" id="receiptModal" style="background:rgba(0,0,0,0.35)">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:300px">
+    <div style="padding:20px 22px 16px">
+      <div style="text-align:center;margin-bottom:14px">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:0.1em">✦ 鲜果铺 · 售卖小票 ✦</div>
+      </div>
+      <div id="receiptBody" style="font-family:var(--font-mono,ui-monospace,monospace);font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all"></div>
+      <div style="border-top:1px dashed var(--border);margin:12px 0 14px"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" id="receiptCopy" style="flex:1">复制文本</button>
+        <button class="btn btn-primary btn-sm" id="receiptClose" style="flex:1">完成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Daily Summary Modal (今日日结) -->
+<div class="backdrop" id="dailyModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:460px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="dailyEyebrow">今日售卖清单 · Daily Summary</div>
+        <h3>今日<span class="accent">日结</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <!-- 汇总数字 -->
+      <div id="dailyStats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border)">
+        <div style="background:var(--surface);padding:14px 16px"><div style="font-size:11px;color:var(--muted)">售出件数</div><div id="dsCount" style="font-size:22px;font-weight:600;margin-top:2px">0</div></div>
+        <div style="background:var(--surface);padding:14px 16px"><div style="font-size:11px;color:var(--muted)">销售金额（实收）</div><div id="dsRevenue" style="font-size:22px;font-weight:600;margin-top:2px;color:var(--leaf)">¥0.00</div></div>
+        <div class="stat-block" style="background:var(--surface);padding:14px 16px;display:none"><div style="font-size:11px;color:var(--muted)">促销让利合计</div><div id="dsSaved" style="font-size:22px;font-weight:600;margin-top:2px;color:var(--berry)">¥0.00</div></div>
+        <div style="background:var(--surface);padding:14px 16px"><div style="font-size:11px;color:var(--muted)">售出成本</div><div id="dsCost" style="font-size:22px;font-weight:600;margin-top:2px">¥0.00</div></div>
+        <div style="background:var(--surface);padding:14px 16px"><div style="font-size:11px;color:var(--muted)">毛利（按成交价）</div><div id="dsProfit" style="font-size:22px;font-weight:600;margin-top:2px;color:var(--leaf)">¥0.00</div></div>
+      </div>
+      <!-- 明细列表 -->
+      <div style="max-height:300px;overflow-y:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead style="position:sticky;top:0;background:var(--surface-muted);z-index:1">
+            <tr>
+              <th style="text-align:left;padding:8px 12px;font-weight:600;color:var(--muted);font-size:11px">商品</th>
+              <th style="text-align:right;padding:8px 6px;font-weight:600;color:var(--muted);font-size:11px">数量</th>
+              <th style="text-align:right;padding:8px 6px;font-weight:600;color:var(--muted);font-size:11px">金额</th>
+              <th style="text-align:right;padding:8px 12px;font-weight:600;color:var(--muted);font-size:11px">毛利</th>
+            </tr>
+          </thead>
+          <tbody id="dailyList"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>关闭</button>
+      <button class="btn btn-primary btn-sm" id="dailyCopy">复制日结</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stocktake Modal (库存盘点表) -->
+<div class="backdrop" id="stocktakeModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:560px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="stocktakeEyebrow">库存盘点表 · Stocktake</div>
+        <h3>库存<span class="accent">盘点</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <div id="stocktakeHint" style="padding:10px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)">打印后用纸笔填「实盘数」，再回来录入差异自动校准</div>
+      <div style="max-height:420px;overflow-y:auto">
+        <table id="stocktakeTable" style="width:100%;border-collapse:collapse;font-size:13px"></table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>关闭</button>
+      <button class="btn btn-primary btn-sm" id="stocktakePrint">🖨 打印 / PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Replenish Modal (进货建议) -->
+<div class="backdrop" id="replenishModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:560px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="replenishEyebrow">进货建议 · Replenish</div>
+        <h3>进货<span class="accent">建议</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <div id="replenishHint" style="padding:10px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)">基于最近 7 天日均销量估算 · 可售天数 = 当前库存 ÷ 日均销量</div>
+      <div style="max-height:420px;overflow-y:auto">
+        <table id="replenishTable" style="width:100%;border-collapse:collapse;font-size:13px"></table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Daily Briefing Modal (今日提醒：批次到期清单 + 备份提醒) -->
+<div class="backdrop" id="dailyBriefModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:520px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="briefEyebrow">今日提醒 · Daily Briefing</div>
+        <h3>今日<span class="accent">提醒</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <!-- 临期/过期批次清单 -->
+      <div id="briefExpirySection">
+        <div id="briefExpiryHead" style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+          <span id="briefExpiryIcon" style="font-size:16px">🔔</span>
+          <div style="flex:1">
+            <div id="briefExpiryTitle" style="font-weight:600;font-size:14px">批次到期清单</div>
+            <div id="briefExpirySub" style="font-size:11px;color:var(--muted);margin-top:1px">今日需处理的临期 / 过期批次</div>
+          </div>
+        </div>
+        <div id="briefExpirySummary" style="padding:10px 16px;font-size:12px;color:var(--muted);background:var(--surface-muted);border-bottom:1px solid var(--border)"></div>
+        <div style="max-height:260px;overflow-y:auto">
+          <table id="briefExpiryTable" style="width:100%;border-collapse:collapse;font-size:13px"></table>
+        </div>
+      </div>
+
+      <!-- 备份提醒 -->
+      <div id="briefBackupSection" style="border-top:1px solid var(--border)">
+        <div style="padding:12px 16px;display:flex;align-items:center;gap:8px">
+          <span style="font-size:16px">💾</span>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:14px">数据备份提醒</div>
+            <div id="briefBackupSub" style="font-size:11px;color:var(--muted);margin-top:1px"></div>
+          </div>
+          <span id="briefBackupBadge" style="font-size:10px;padding:2px 8px;border-radius:4px"></span>
+        </div>
+        <div id="briefBackupBody" style="padding:0 16px 12px"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>稍后处理</button>
+      <button class="btn btn-ghost btn-sm" id="briefSkipToday" title="今天不再自动弹出提醒">今天不再提醒</button>
+      <button class="btn btn-primary btn-sm" id="briefGoBatches">去批次管理</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Quantity Modal -->
+<div class="backdrop" id="qtyModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:460px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="qtyEyebrow">库存调整 · Stock Adjust</div>
+        <h3 id="qtyTitle">调整<span class="accent">数量</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="qty-types" id="qtyTypes">
+        <div class="qty-type sel" data-t="in">
+          <span class="qt-label">进货</span>
+          <span class="qt-sub">+ Stock</span>
+        </div>
+        <div class="qty-type" data-t="out">
+          <span class="qt-label">售卖</span>
+          <span class="qt-sub">− Sale</span>
+        </div>
+        <div class="qty-type" data-t="loss">
+          <span class="qt-label">损耗</span>
+          <span class="qt-sub">− Loss</span>
+        </div>
+        <div class="qty-type" data-t="adj">
+          <span class="qt-label">盘亏/盘盈</span>
+          <span class="qt-sub">± Adj</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>数量 · Quantity</label>
+        <input id="qtyNum" type="number" min="1" step="1" value="1" />
+      </div>
+      <div class="field" id="qtyCostField">
+        <label>本次进价 · Purchase Cost <span class="opt">单位，可选</span> <span class="field-hint" id="qtyCostHint" style="margin-left:auto;font-weight:400;letter-spacing:0">默认 60% 售价估计</span></label>
+        <input id="qtyCost" type="number" min="0" step="0.01" placeholder="留空使用当前平均成本" />
+      </div>
+      <div class="field" id="qtyExpiryField" title="保质期：本批次从入库到过期的天数（按自然日计算）。留空沿用商品编辑页设置的默认保质期">
+        <label>保质期（天）· Shelf Life <span class="opt">进货必填</span>
+          <span class="field-hint" id="qtyExpiryHint" style="margin-left:auto;font-weight:400;letter-spacing:0">留空用商品默认</span>
+        </label>
+        <input id="qtyExpiry" type="number" min="1" step="1" placeholder="例：草莓 4 天、苹果 30 天" />
+      </div>
+      <div class="field" id="qtyDateField" title="批次入库日期 / 生产日期。用于计算剩余保质期：过期日期 = 入库日期 + 保质期">
+        <label>入库日期 · Date In <span class="opt">可选</span></label>
+        <input id="qtyDate" type="date" />
+      </div>
+      <div class="field">
+        <label>备注 · Note <span class="opt">可选</span></label>
+        <input id="qtyNote" type="text" placeholder="例：今晨进货 / 磕碰损耗 / 月度盘点" />
+      </div>
+      <div class="qty-preview" id="qtyPreview">
+        <span>调整后余量</span>
+        <b id="qtyAfter">—</b>
+      </div>
+      <div class="qty-preview" id="qtyCostPreview" style="margin-top:8px;background:var(--cream);border-color:var(--berry)">
+        <span>本次金额 · 合计</span>
+        <b id="qtyAmount" style="font-size:16px">¥ 0.00</b>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="qtySave">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Batch Edit / Add Modal -->
+<div class="backdrop" id="batchEditModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="beEyebrow">批次 · Batch</div>
+        <h3 id="beTitle">新增<span class="accent">批次</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field" id="beItemField">
+        <label>商品 · Fruit <span style="color:var(--berry)">*</span></label>
+        <select id="beItem" title="选择要新增批次的水果"></select>
+      </div>
+      <div class="field" id="beItemReadonly" style="display:none">
+        <label>商品 · Fruit</label>
+        <input id="beItemName" type="text" readonly style="font-family:var(--serif);font-weight:600;font-size:15px;background:var(--cream)" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>数量 · Quantity <span style="color:var(--berry)">*</span></label>
+          <input id="beQty" type="number" min="1" step="1" value="1" title="本批次入库数量" />
+        </div>
+        <div class="field">
+          <label>保质期（天）· Shelf Life <span style="color:var(--berry)">*</span></label>
+          <input id="beExpiry" type="number" min="1" step="1" placeholder="例：4" title="本批次从入库到过期的天数" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>入库日期 · Date In</label>
+          <input id="beDate" type="date" title="批次入库日期 / 生产日期" />
+        </div>
+        <div class="field">
+          <label>单位进价 · Unit Cost <span class="opt">可选</span></label>
+          <input id="beCost" type="number" min="0" step="0.01" placeholder="留空用均价" title="本批次单位进货成本" />
+        </div>
+      </div>
+      <div class="field">
+        <label>备注 · Note <span class="opt">可选</span></label>
+        <input id="beNote" type="text" placeholder="例：冷藏延长 / 早市采购" title="批次备注" />
+      </div>
+      <div class="qty-preview" id="bePreview" style="background:var(--cream);border-color:var(--border)">
+        <span id="bePreviewLabel">过期日期</span>
+        <b id="bePreviewDate" style="font-size:15px">—</b>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="beSave">保存批次</button>
+    </div>
+  </div>
+</div>
+
+<!-- Batch Loss Modal -->
+<div class="backdrop" id="batchLossModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:400px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="blEyebrow" style="color:var(--berry)">报损 · Loss</div>
+        <h3 id="blTitle">批次<span class="accent">报损</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>商品 · Fruit</label>
+        <input id="blItemName" type="text" readonly style="font-family:var(--serif);font-weight:600;font-size:15px;background:var(--cream)" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>本批剩余 · Available</label>
+          <input id="blAvail" type="text" readonly style="font-family:var(--mono);background:var(--cream)" />
+        </div>
+        <div class="field">
+          <label>报损数量 · Loss Qty <span style="color:var(--berry)">*</span></label>
+          <input id="blQty" type="number" min="1" step="1" value="1" title="本次报损数量" />
+        </div>
+      </div>
+      <div class="field">
+        <label>报损原因 · Reason <span class="opt">可选</span></label>
+        <input id="blNote" type="text" placeholder="例：磕碰腐烂 / 过期下架 / 变质" />
+      </div>
+      <div class="qty-preview" id="blPreview" style="background:rgba(224,79,69,0.06);border-color:rgba(224,79,69,0.25)">
+        <span>损失金额（按成本估算）</span>
+        <b id="blLossAmt" style="font-size:16px;color:var(--berry)">¥ 0.00</b>
+      </div>
+      <div class="qty-preview" style="background:var(--cream);border-color:var(--border);margin-top:8px">
+        <span>报损后剩余</span>
+        <b id="blAfter" style="font-size:15px">—</b>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="blSave" style="background:var(--berry);border-color:var(--berry)">确认报损</button>
+    </div>
+  </div>
+</div>
+
+<!-- Batch Extend Modal -->
+<div class="backdrop" id="batchExtendModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:400px">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="bxEyebrow" style="color:var(--amber)">延长 · Extend</div>
+        <h3 id="bxTitle">延长<span class="accent">保质期</span></h3>
+      </div>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>商品 · Fruit</label>
+        <input id="bxItemName" type="text" readonly style="font-family:var(--serif);font-weight:600;font-size:15px;background:var(--cream)" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>原保质期（天）· Current</label>
+          <input id="bxCurExp" type="text" readonly style="font-family:var(--mono);background:var(--cream)" />
+        </div>
+        <div class="field">
+          <label>新保质期（天）· New <span style="color:var(--berry)">*</span></label>
+          <input id="bxNewExp" type="number" min="1" step="1" title="输入新的保质期总天数" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>入库日期 · Date In</label>
+          <input id="bxDate" type="date" title="可修正入库日期" />
+        </div>
+        <div class="field">
+          <label>备注 · Note <span class="opt">可选</span></label>
+          <input id="bxNote" type="text" placeholder="例：冷库保存延长" />
+        </div>
+      </div>
+      <div class="qty-preview" id="bxPreviewOld" style="background:var(--cream);border-color:var(--border)">
+        <span>原过期日期</span>
+        <b id="bxOldExp" style="font-size:14px">—</b>
+      </div>
+      <div class="qty-preview" id="bxPreviewNew" style="margin-top:8px;background:rgba(94,126,63,0.08);border-color:rgba(94,126,63,0.25)">
+        <span>新过期日期</span>
+        <b id="bxNewExpDate" style="font-size:15px;color:var(--leaf-deep)">—</b>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="bxSave">确认延长</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="js/core.js?v=11"></script>
+<script src="js/features.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
+</body>
+</html>

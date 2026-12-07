@@ -1,5 +1,77 @@
 [
   {
+    "id": "20260904T234832913",
+    "url": "/spacetime/Pages/20260904T234832913/",
+    "title": "AI项目: 水果铺",
+    "date": "2026-09-04T23:48:00+08:00",
+    "updated": "2026-12-07T21:57:00+08:00",
+    "tags": [
+      "项目"
+    ],
+    "excerpt": "一个本地水果店库存管理应用",
+    "cover": "/spacetime/Pages/20260904T234832913/%E9%B2%9C%E6%9E%9C%E9%93%BA-%E5%BA%93%E5%AD%98%E7%B0%BF-1.jpg"
+  },
+  {
+    "id": "20261206T170117011",
+    "url": "/spacetime/Pages/20261206T170117011/",
+    "title": "AI项目: Life-Arc",
+    "date": "2026-12-06T17:01:00+08:00",
+    "updated": "2026-12-07T21:57:00+08:00",
+    "tags": [
+      "项目"
+    ],
+    "excerpt": "Life-Arc 是一款本地优先的个人事项管理工具。 它帮助你记录要做的事、安排时间，并追踪事情如何推进与结束。",
+    "cover": "/spacetime/Pages/20261206T170117011/Screenshot-025.webp"
+  },
+  {
+    "id": "20260918T175500171",
+    "url": "/spacetime/Pages/20260918T175500171/",
+    "title": "AI项目: 生活状态",
+    "date": "2026-09-18T17:55:00+08:00",
+    "updated": "2026-12-07T21:57:00+08:00",
+    "tags": [
+      "项目"
+    ],
+    "excerpt": "一个 local-first 的个人状态记录器。",
+    "cover": "/spacetime/Pages/20260918T175500171/Screenshot-macos.webp"
+  },
+  {
+    "id": "20261018T210758556",
+    "url": "/spacetime/Pages/20261018T210758556/",
+    "title": "AI项目: 生活状态记录",
+    "date": "2026-10-18T21:07:00+08:00",
+    "updated": "2026-12-07T21:57:00+08:00",
+    "tags": [
+      "项目"
+    ],
+    "excerpt": "Life Trace · Stream",
+    "cover": "/spacetime/Pages/20261018T210758556/Screenshot-V5.webp"
+  },
+  {
+    "id": "20260918T162047831",
+    "url": "/spacetime/Pages/20260918T162047831/",
+    "title": "AI项目: 个人轻量记账演示",
+    "date": "2026-09-18T16:20:00+08:00",
+    "updated": "2026-12-07T21:57:00+08:00",
+    "tags": [
+      "项目"
+    ],
+    "excerpt": "LPLF 入门 Demo",
+    "cover": "/spacetime/Pages/20260918T162047831/%E8%BD%BB%E9%87%8F%E8%AE%B0%E8%B4%A6%E6%BC%94%E7%A4%BA-%E5%B0%81%E9%9D%A2.webp"
+  },
+  {
+    "id": "20260905T010849870",
+    "url": "/spacetime/Pages/20260905T010849870/",
+    "title": "AI项目: 历史状态演变之三国(赤壁之战)",
+    "date": "2026-09-05T01:08:00+08:00",
+    "updated": "2026-12-07T21:57:00+08:00",
+    "tags": [
+      "项目"
+    ],
+    "excerpt": "以时间为轴，以状态为面，以因果为线，观察历史如何一步步演化。",
+    "cover": "/spacetime/Pages/20260905T010849870/%E5%8E%86%E5%8F%B2%E6%BC%94%E5%8C%96%E5%9B%BE%E8%B0%B1-%E8%B5%A4%E5%A3%81%E4%B9%8B%E6%88%98.webp"
+  },
+  {
     "id": "20260826T220122561",
     "url": "/spacetime/Pages/20260826T220122561/",
     "title": "AI编程观点",
@@ -9,9 +81,7 @@
       "思想扩展"
     ],
     "excerpt": "我现在越来越不关心编程了。",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
+    "cover": "/spacetime/Pages/20260826T220122561/%E9%9A%90%E5%96%BB%E6%8F%92%E7%94%BB-1.webp"
   },
   {
     "id": "20260825T171850776",
@@ -22,60 +92,8 @@
     "tags": [
       "思想扩展"
     ],
-    "excerpt": "再过不久 线上都没人了",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
-  },
-  {
-    "id": "20260918T162047831",
-    "url": "/spacetime/Pages/20260918T162047831/",
-    "title": "项目: 个人轻量记账演示",
-    "date": "2026-09-18T16:20:00+08:00",
-    "updated": "2026-10-05T17:48:00+08:00",
-    "tags": [],
-    "excerpt": "LPLF 入门 Demo",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
-  },
-  {
-    "id": "20260905T010849870",
-    "url": "/spacetime/Pages/20260905T010849870/",
-    "title": "项目: 历史状态演变之三国(赤壁之战)",
-    "date": "2026-09-05T01:08:00+08:00",
-    "updated": "2026-10-05T17:48:00+08:00",
-    "tags": [],
-    "excerpt": "以时间为轴，以状态为面，以因果为线，观察历史如何一步步演化。",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
-  },
-  {
-    "id": "20260918T175500171",
-    "url": "/spacetime/Pages/20260918T175500171/",
-    "title": "项目: 生活状态",
-    "date": "2026-09-18T17:55:00+08:00",
-    "updated": "2026-10-19T13:33:00+08:00",
-    "tags": [],
-    "excerpt": "一个 local-first 的个人状态记录器。",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
-  },
-  {
-    "id": "20261018T210758556",
-    "url": "/spacetime/Pages/20261018T210758556/",
-    "title": "项目: 生活状态记录",
-    "date": "2026-10-18T21:07:00+08:00",
-    "updated": "2026-10-18T22:17:00+08:00",
-    "tags": [
-      "项目"
-    ],
-    "excerpt": "Life Trace · Stream",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
+    "excerpt": "再过不久 线上都没人了 人都在线下活动 线上全是AI 😄",
+    "cover": "/spacetime/Pages/20260825T171850776/%E6%A6%82%E5%BF%B5%E6%8F%92%E7%94%BB.webp"
   },
   {
     "id": "20261005T192558463",
@@ -87,9 +105,7 @@
       "X-post"
     ],
     "excerpt": "2026-09-29 22:14 · 原帖 ↗",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
+    "cover": "/spacetime/Pages/X-Post/X-onlyAI-info.png"
   },
   {
     "id": "20261005T224636308",
@@ -101,8 +117,6 @@
       "X-post"
     ],
     "excerpt": "2026-10-06 10:58 · 原帖 ↗",
-    "cover": "",
-    "coverFit": "",
-    "coverPosition": ""
+    "cover": "/spacetime/Pages/X-Post/X-onlyAI-info.png"
   }
 ]

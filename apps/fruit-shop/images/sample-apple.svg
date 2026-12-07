@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#F6EFD9"/>
+      <stop offset="100%" stop-color="#E8DCBE"/>
+    </radialGradient>
+    <radialGradient id="apple" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#F08055"/>
+      <stop offset="55%" stop-color="#E85D2F"/>
+      <stop offset="100%" stop-color="#A33418"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8FB059"/>
+      <stop offset="100%" stop-color="#3D5526"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- apple body -->
+  <path d="M200 95 C160 95 130 125 130 165 C130 215 165 245 200 245 C235 245 270 215 270 165 C270 125 240 95 200 95 Z" fill="url(#apple)"/>
+  <!-- highlight -->
+  <ellipse cx="170" cy="145" rx="22" ry="32" fill="#FFFFFF" opacity="0.28"/>
+  <!-- stem -->
+  <path d="M200 95 Q202 80 208 72" stroke="#3D2A14" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- leaf -->
+  <path d="M208 72 Q230 55 245 65 Q235 88 215 80 Q210 76 208 72 Z" fill="url(#leaf)"/>
+  <!-- shadow -->
+  <ellipse cx="200" cy="252" rx="70" ry="8" fill="#000000" opacity="0.12"/>
+  <!-- caption -->
+  <text x="200" y="285" font-family="Georgia, serif" font-style="italic" font-size="14" fill="#3D4F3A" text-anchor="middle">sample · images/sample-apple.svg</text>
+</svg>

@@ -5,7 +5,14 @@
     <link>https://crackwallsports.github.io/spacetime/</link>
     <description>Rabbit3</description>
   <item>
-    <title>项目: 生活状态记录</title>
+    <title>AI项目: Life-Arc</title>
+    <link>https://crackwallsports.github.io/spacetime/Pages/20261206T170117011/</link>
+    <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20261206T170117011/</guid>
+    <pubDate>Sun, 06 Dec 2026 09:01:00 GMT</pubDate>
+    <description>Life-Arc 是一款本地优先的个人事项管理工具。 它帮助你记录要做的事、安排时间，并追踪事情如何推进与结束。</description>
+  </item>
+  <item>
+    <title>AI项目: 生活状态记录</title>
     <link>https://crackwallsports.github.io/spacetime/Pages/20261018T210758556/</link>
     <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20261018T210758556/</guid>
     <pubDate>Sun, 18 Oct 2026 13:07:00 GMT</pubDate>
@@ -26,25 +33,32 @@
     <description>2026-09-29 22:14 · 原帖 ↗</description>
   </item>
   <item>
-    <title>项目: 生活状态</title>
+    <title>AI项目: 生活状态</title>
     <link>https://crackwallsports.github.io/spacetime/Pages/20260918T175500171/</link>
     <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20260918T175500171/</guid>
     <pubDate>Fri, 18 Sep 2026 09:55:00 GMT</pubDate>
     <description>一个 local-first 的个人状态记录器。</description>
   </item>
   <item>
-    <title>项目: 个人轻量记账演示</title>
+    <title>AI项目: 个人轻量记账演示</title>
     <link>https://crackwallsports.github.io/spacetime/Pages/20260918T162047831/</link>
     <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20260918T162047831/</guid>
     <pubDate>Fri, 18 Sep 2026 08:20:00 GMT</pubDate>
     <description>LPLF 入门 Demo</description>
   </item>
   <item>
-    <title>项目: 历史状态演变之三国(赤壁之战)</title>
+    <title>AI项目: 历史状态演变之三国(赤壁之战)</title>
     <link>https://crackwallsports.github.io/spacetime/Pages/20260905T010849870/</link>
     <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20260905T010849870/</guid>
     <pubDate>Fri, 04 Sep 2026 17:08:00 GMT</pubDate>
     <description>以时间为轴，以状态为面，以因果为线，观察历史如何一步步演化。</description>
+  </item>
+  <item>
+    <title>AI项目: 水果铺</title>
+    <link>https://crackwallsports.github.io/spacetime/Pages/20260904T234832913/</link>
+    <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20260904T234832913/</guid>
+    <pubDate>Fri, 04 Sep 2026 15:48:00 GMT</pubDate>
+    <description>一个本地水果店库存管理应用</description>
   </item>
   <item>
     <title>AI编程观点</title>
@@ -58,7 +72,7 @@
     <link>https://crackwallsports.github.io/spacetime/Pages/20260825T171850776/</link>
     <guid isPermaLink="true">https://crackwallsports.github.io/spacetime/Pages/20260825T171850776/</guid>
     <pubDate>Tue, 25 Aug 2026 09:18:00 GMT</pubDate>
-    <description>再过不久 线上都没人了</description>
+    <description>再过不久 线上都没人了 人都在线下活动 线上全是AI 😄</description>
   </item>
   </channel>
 </rss>

@@ -44,6 +44,7 @@
       url: typeof value.url === "string" ? value.url : "",
       title,
       date: typeof value.date === "string" ? value.date : "",
+      localOnly: value.localOnly === true,
       tags,
       excerpt,
       cover: typeof value.cover === "string" ? value.cover : "",
@@ -88,7 +89,8 @@
       : entry.tags.slice(0, 3);
     const tags = displayTags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
     const datetime = entry.date ? ` datetime="${escapeHtml(entry.date)}"` : "";
-    return `<article class="archive-card ${hasCover ? "has-cover" : "text-card"}"><a href="${escapeHtml(siteUrl(entry.url) || "#")}">${media}<div class="archive-card-body"><time${datetime}>${escapeHtml(formatDate(entry.date))}</time><h2>${escapeHtml(entry.title || "Untitled Page")}</h2>${entry.excerpt ? `<p>${escapeHtml(entry.excerpt)}</p>` : ""}${tags ? `<div class="archive-card-tags">${tags}</div>` : ""}</div></a></article>`;
+    const localOnly = entry.localOnly ? '<span class="local-only-badge">Local only</span>' : "";
+    return `<article class="archive-card ${hasCover ? "has-cover" : "text-card"}"><a href="${escapeHtml(siteUrl(entry.url) || "#")}">${media}<div class="archive-card-body"><div class="archive-card-meta"><time${datetime}>${escapeHtml(formatDate(entry.date))}</time>${localOnly}</div><h2>${escapeHtml(entry.title || "Untitled Page")}</h2>${entry.excerpt ? `<p>${escapeHtml(entry.excerpt)}</p>` : ""}${tags ? `<div class="archive-card-tags">${tags}</div>` : ""}</div></a></article>`;
   }
 
   function selectControl(key, label, options, selected) {
