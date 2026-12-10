@@ -1,4 +1,4 @@
-# Life Trace · Stream V5.0.0-alpha.36 (Mobile Panel Layering)
+# Life Trace · Stream V5.0.0-alpha.50 (Inline Search Shortcut)
 
 This is a pre-release experiment for structured Point records. The planned stable release is V5.0.0.
 
@@ -15,6 +15,8 @@ V4 is a structural rewrite around a small set of primitives:
 - **Boundary** — the time of the event that starts the Range on its right.
 
 The app no longer stores `ranges + current` as primary truth. It stores structural events and derives the Stream from them.
+
+Transaction Points support per-record ISO currency codes, selectable when creating or editing a transaction. New records default to CNY; amounts are stored as integer minor units and formatted using each currency’s decimal-place rules. Records in different currencies remain separate and are not converted or combined into a single total.
 
 ## Main interaction
 
@@ -124,6 +126,8 @@ Open `build/Life Trace.app`, then choose a folder inside iCloud Drive when promp
 - `Mac增量.json` — rewritten by the Mac app every ten minutes, after the web view loads, and when manually requested.
 - `iPhone增量.json` — downloaded by the iPhone web app when you choose **Export Increment**; move/replace this file in the same iCloud folder using Files.
 
-On iPhone, use **Import Increment** and select `Mac增量.json` in Files. The Mac companion checks `iPhone增量.json` every ten minutes (and after the web view loads), then prompts before applying unseen changes. Its menu shows the latest check result. Once imported, a device receipt prevents the same operations from being applied or prompted again. If both devices changed the same record since their last exchange, the import preserves both versions in a conflict panel; Points can also be kept as two separate Points. Full JSON export remains a separate backup. New sync starts from the current local history on each device; older history is not copied automatically.
+On iPhone, use **Import Increment** and select `Mac增量.json` in Files. The Mac companion checks `iPhone增量.json` every ten minutes (and after the web view loads), then prompts before applying unseen changes. Its menu shows the latest check result. Once imported, a device receipt prevents the same operations from being applied or prompted again. If both devices changed the same record since their last exchange, the import preserves both versions in a conflict panel; Points can also be kept as two separate Points. Incremental sync includes Future plans, including creation, edits, and deletion. Full JSON export includes the full Future plan list: **Merge** adds new plan IDs and reports changed same-ID plans as conflicts while keeping the local copy; **Replace** restores the complete exported state. Sync schema 3 adds plan operations; rebuild the Mac companion from this source before exchanging plan increments with it. The app still accepts schema 1 and 2 increments. New sync starts from the current local history on each device; older history is not copied automatically.
+
+Note editors include an inline expand control. On narrow screens, text inputs use at least 16 CSS pixels to prevent iOS Safari from zooming the page when a field receives focus.
 
 The Mac app needs notification permission for its local reminder. Reminder actions open the app at the relevant Point or State controls. macOS Focus and notification settings can still suppress notifications. iCloud Drive may take time to propagate a file between devices; use the fixed files as the exchange point, not as an instant live sync.

@@ -1,6 +1,6 @@
 "use strict";
-const CACHE="life-trace-stream-v5.0.0-alpha.36-sync-v1-compat-ui-176";
-const SHELL=["./","./index.html","./css/app.css?v=176","./js/storage.js?v=176","./js/i18n.js?v=176","./js/state.js?v=176","./js/sync.js?v=176","./js/app.js?v=176","./js/ui.js?v=176","./manifest.webmanifest","./icons/icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png"];
+const CACHE="life-trace-stream-v5.0.0-alpha.50-sync-v1-compat-ui-190";
+const SHELL=["./","./index.html","./css/app.css?v=190","./js/storage.js?v=190","./js/i18n.js?v=190","./js/state.js?v=190","./js/sync.js?v=190","./js/app.js?v=190","./js/ui.js?v=190","./manifest.webmanifest","./icons/icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png"];
 
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)));

@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/app.css?v=176">
+  <link rel="stylesheet" href="./css/app.css?v=190">
   <script>
     (()=>{
       const mq=window.matchMedia('(prefers-color-scheme: light)');
@@ -37,10 +37,7 @@
       <div class="stream-head">
         <div class="stream-title"><h1 id="streamTitle">STREAM</h1><span class="stream-date" id="streamDate"></span></div>
         <div class="day-nav" id="dayNav"></div>
-        <div class="history-picker" id="historyPicker" hidden>
-          <input id="historyDate" type="date">
-          <button class="plain-x" id="historyClose" type="button">×</button>
-        </div>
+        <input id="historyDate" type="date" hidden>
       </div>
       <div class="future-view" id="futureView" hidden>
         <div class="plan-list" id="planList"></div>
@@ -83,17 +80,15 @@
               <textarea id="quickNoteInput" rows="2" data-i18n-placeholder="quickNotePlaceholder" placeholder="想到什么就记什么…"></textarea>
             </div>
             <div class="point-form" data-point-form="transaction" hidden>
-              <div class="record-amount"><span>¥</span><input id="quickTransactionAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" data-i18n-aria-label="amount" aria-label="金额"></div>
+              <div class="record-amount"><button class="currency-trigger" type="button" data-i18n-aria-label="currencyUnit" aria-label="货币单位">¥</button><input id="quickTransactionAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" data-i18n-aria-label="amount" aria-label="金额"></div>
               <input id="quickTransactionTitle" class="record-title" type="text" data-i18n-placeholder="transactionTitlePlaceholder" placeholder="买了什么 / 收到什么…">
-              <div class="transaction-model-fields" data-transaction-input="income-expense">
-                <div class="record-kind-switch"><button type="button" class="record-kind active" data-record-kind="expense" data-i18n="expense">支出</button><button type="button" class="record-kind" data-record-kind="income" data-i18n="income">收入</button></div>
+              <div class="transaction-route-line">
+                <div class="transaction-model-fields" data-transaction-input="income-expense"><div class="record-kind-switch"><button type="button" class="record-kind active" data-record-kind="expense" data-i18n="expense">支出</button><button type="button" class="record-kind" data-record-kind="income" data-i18n="income">收入</button></div></div>
+                <div class="transaction-model-fields flow-fields" data-transaction-input="flow" hidden>
+                  <div class="account-candidate-group" data-candidate-picker><span data-i18n="fromAccount">转出账户</span><input id="quickTransactionOut" type="hidden" value="wallet"><div class="candidate-current"><span class="candidate-current-value" id="quickTransactionOutCurrent"></span><button type="button" class="candidate-toggle" data-toggle-account-picker data-i18n="changeChoice">更换</button></div><div class="candidate-chips" id="quickTransactionOutChoices"></div></div><span class="flow-arrow" aria-hidden="true">→</span><div class="account-candidate-group" data-candidate-picker><span data-i18n="toAccount">转入账户</span><input id="quickTransactionIn" type="hidden" value="expense"><div class="candidate-current"><span class="candidate-current-value" id="quickTransactionInCurrent"></span><button type="button" class="candidate-toggle" data-toggle-account-picker data-i18n="changeChoice">更换</button></div><div class="candidate-chips" id="quickTransactionInChoices"></div></div>
+                </div>
+                <div class="account-candidate-group transaction-category" data-candidate-picker><span data-i18n="category">类别</span><input id="quickTransactionCategory" type="hidden" value="food"><div class="candidate-current"><span class="candidate-current-value" id="quickTransactionCategoryCurrent"></span><button type="button" class="candidate-toggle" data-toggle-account-picker data-i18n="changeChoice">更换</button></div><div class="candidate-chips" id="quickTransactionCategoryChoices"></div></div>
               </div>
-              <div class="transaction-model-fields flow-fields" data-transaction-input="flow" hidden>
-                <div class="account-candidate-group" data-candidate-picker><span data-i18n="fromAccount">转出账户</span><input id="quickTransactionOut" type="hidden" value="wallet"><div class="candidate-current"><span class="candidate-current-value" id="quickTransactionOutCurrent"></span><button type="button" class="candidate-toggle" data-toggle-account-picker data-i18n="changeChoice">更换</button></div><div class="candidate-chips" id="quickTransactionOutChoices"></div></div>
-                <span class="flow-arrow" aria-hidden="true">→</span>
-                <div class="account-candidate-group" data-candidate-picker><span data-i18n="toAccount">转入账户</span><input id="quickTransactionIn" type="hidden" value="expense"><div class="candidate-current"><span class="candidate-current-value" id="quickTransactionInCurrent"></span><button type="button" class="candidate-toggle" data-toggle-account-picker data-i18n="changeChoice">更换</button></div><div class="candidate-chips" id="quickTransactionInChoices"></div></div>
-              </div>
-              <div class="account-candidate-group transaction-category" data-candidate-picker><span data-i18n="category">类别</span><input id="quickTransactionCategory" type="hidden" value="food"><div class="candidate-current"><span class="candidate-current-value" id="quickTransactionCategoryCurrent"></span><button type="button" class="candidate-toggle" data-toggle-account-picker data-i18n="changeChoice">更换</button></div><div class="candidate-chips" id="quickTransactionCategoryChoices"></div></div>
             </div>
             <div class="point-form" data-point-form="measurement" hidden>
               <div class="measure-presets" id="quickMeasurementPresets"></div>
@@ -158,17 +153,18 @@
         <p class="mac-sync-result" id="macSyncResult" data-i18n="macSyncNotChecked">尚未检查</p>
         <div class="mac-sync-counts"><span id="macSyncPending">本机待导出 0 项</span><span id="macSyncConflicts">待处理冲突 0 项</span></div>
       </div>
-      <div class="settings-version" id="settingsVersion">Life Trace · Stream V5.0.0-alpha.36</div>
+      <div class="settings-version" id="settingsVersion">Life Trace · Stream V5.0.0-alpha.50</div>
     </section>
   </div>
 
   <div class="sheet-backdrop note-search-backdrop" id="noteSearchSheet" hidden>
     <section class="sheet note-search-sheet" role="dialog" aria-modal="true" aria-labelledby="noteSearchTitle">
       <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-head"><h2 id="noteSearchTitle" data-i18n="searchNotes">搜索 Notes</h2><button class="plain-x" id="noteSearchClose" type="button" data-i18n-aria-label="closeNote" aria-label="关闭">×</button></div>
-      <label class="note-search-field"><span aria-hidden="true">⌕</span><input id="noteSearchInput" type="search" autocomplete="off" data-i18n-placeholder="searchNotesPlaceholder" placeholder="搜索 Note 内容"><kbd>⌘F / Ctrl F</kbd></label>
+      <div class="sheet-head"><h2 id="noteSearchTitle" data-i18n="searchNotes">搜索 Notes</h2><div class="note-search-shortcut-hint"><span class="note-search-shortcut-keys"><kbd>⌘F</kbd><span>/</span><kbd>Ctrl+F</kbd></span><span class="note-search-shortcut-copy" data-i18n="searchShortcutHint">打开搜索并聚焦输入框</span></div><button class="plain-x" id="noteSearchClose" type="button" data-i18n-aria-label="closeNote" aria-label="关闭">×</button></div>
+      <label class="note-search-field"><span aria-hidden="true">⌕</span><input id="noteSearchInput" type="search" autocomplete="off" data-i18n-placeholder="searchNotesPlaceholder" placeholder="搜索 Note 内容"></label>
       <div class="note-search-meta" id="noteSearchMeta" aria-live="polite"></div>
       <div class="note-search-results" id="noteSearchResults"></div>
+      <div class="note-search-scrollbar" id="noteSearchScrollbar" aria-hidden="true" hidden><span></span></div>
     </section>
   </div>
 
@@ -181,11 +177,11 @@
   </div>
   <div class="toast" id="toast"></div>
 
-  <script src="./js/storage.js?v=176"></script>
-  <script src="./js/i18n.js?v=176"></script>
-  <script src="./js/state.js?v=176"></script>
-  <script src="./js/sync.js?v=176"></script>
-  <script src="./js/ui.js?v=176"></script>
-  <script src="./js/app.js?v=176"></script>
+  <script src="./js/storage.js?v=190"></script>
+  <script src="./js/i18n.js?v=190"></script>
+  <script src="./js/state.js?v=190"></script>
+  <script src="./js/sync.js?v=190"></script>
+  <script src="./js/ui.js?v=190"></script>
+  <script src="./js/app.js?v=190"></script>
 </body>
 </html>

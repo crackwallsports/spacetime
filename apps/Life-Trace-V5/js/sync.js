@@ -1,7 +1,7 @@
 "use strict";
 
 const SYNC_FORMAT="life-trace-increment";
-const SYNC_SCHEMA_VERSION=2;
+const SYNC_SCHEMA_VERSION=3;
 
 function freshSyncMeta(){return {deviceId:uid('device'),nextSeq:1,peerDeviceId:null,receivedThrough:{},acknowledgedThrough:{},outbox:[],conflicts:[]};}
 function ensureSyncMeta(target=state){
@@ -26,7 +26,7 @@ function syncEntityKey(kind,id){return `${kind}:${id}`;}
 function syncEntitySnapshot(kind,id){
   let payload=null;
   if(kind==='rangeNote')payload=Object.prototype.hasOwnProperty.call(state.rangeNotes||{},id)?state.rangeNotes[id]:null;
-  else payload=(state[{state:'states',event:'events',point:'points'}[kind]]||[]).find(item=>String(item.id)===String(id))||null;
+  else payload=(state[{state:'states',event:'events',point:'points',plan:'plans'}[kind]]||[]).find(item=>String(item.id)===String(id))||null;
   return {kind,id:String(id),payload:deepClone(payload)};
 }
 function syncOperationMatchesCurrent(op){
@@ -48,7 +48,7 @@ function addSyncConflict(op,sourceDeviceId,conflictType='concurrent-edit',existi
 }
 function syncChanges(before,after){
   const changes=[];
-  for(const [field,kind] of [['states','state'],['events','event'],['points','point']]){
+  for(const [field,kind] of [['states','state'],['events','event'],['points','point'],['plans','plan']]){
     const a=syncEntityMap(before[field]),b=syncEntityMap(after[field]);
     for(const [id,item] of b)if(!a.has(id)||!syncEqual(a.get(id),item))changes.push({kind,action:'put',entityId:id,payload:deepClone(item)});
     for(const id of a.keys())if(!b.has(id))changes.push({kind,action:'delete',entityId:id});
@@ -109,22 +109,23 @@ function bundleError(bundle){
   // Schema 1 was used by V4.5.x for plain-text Point increments. Its
   // operation shape is unchanged, so newer apps can safely import it while
   // continuing to export the current schema.
-  if(!bundle||bundle.format!==SYNC_FORMAT||![1,SYNC_SCHEMA_VERSION].includes(bundle.schemaVersion))return 'format';
+  if(!bundle||bundle.format!==SYNC_FORMAT||![1,2,SYNC_SCHEMA_VERSION].includes(bundle.schemaVersion))return 'format';
   if(typeof bundle.sourceDeviceId!=='string'||!bundle.sourceDeviceId||!Array.isArray(bundle.operations)||!bundle.sourceSequence)return 'invalid';
   if(bundle.sourceDeviceId===ensureSyncMeta().deviceId)return 'self';
-  if(bundle.operations.some(op=>!Number.isSafeInteger(op.seq)||typeof op.opId!=='string'||!['state','event','point','rangeNote'].includes(op.kind)||!['put','delete'].includes(op.action)))return 'invalid';
+  if(bundle.operations.some(op=>!Number.isSafeInteger(op.seq)||typeof op.opId!=='string'||!['state','event','point','plan','rangeNote'].includes(op.kind)||!['put','delete'].includes(op.action)))return 'invalid';
   return null;
 }
 function previewIncrementalBundle(bundle){
   const error=bundleError(bundle);if(error)return {error};
   const meta=ensureSyncMeta(),received=Number(meta.receivedThrough[bundle.sourceDeviceId])||0;
   const operations=bundle.operations.filter(op=>op.seq>received);
-  let events=0,points=0,states=0,notes=0;
+  let events=0,points=0,states=0,plans=0,notes=0;
   for(const op of operations){
     if(op.kind==='event'&&op.action==='put'){
       events++;
     }else if(op.kind==='point')points++;
     else if(op.kind==='state')states++;
+    else if(op.kind==='plan')plans++;
     else if(op.kind==='rangeNote')notes++;
   }
   const peerAck=Number(bundle.acknowledgements?.[meta.deviceId])||0,pending=pendingLocalSyncKeys(meta,peerAck),conflictKeys=new Set(),eventTimes=new Map(state.events.map(e=>[Number(e.at),String(e.id)]));
@@ -138,7 +139,7 @@ function previewIncrementalBundle(bundle){
       for(const [at,id] of eventTimes)if(id===String(op.entityId))eventTimes.delete(at);
     }
   }
-  return {error:null,sourceDeviceId:bundle.sourceDeviceId,operations,events,points,states,notes,conflicts:conflictKeys.size,acknowledged:peerAck,alreadyReceived:operations.length===0};
+  return {error:null,sourceDeviceId:bundle.sourceDeviceId,operations,events,points,states,plans,notes,conflicts:conflictKeys.size,acknowledged:peerAck,alreadyReceived:operations.length===0};
 }
 function applySyncOperation(op,options={}){
   if(op.kind==='event'){
@@ -157,6 +158,11 @@ function applySyncOperation(op,options={}){
     const i=state.states.findIndex(x=>x.id===op.entityId);
     if(op.action==='delete'){if(i>=0&&!state.states[i].locked)state.states.splice(i,1);return;}
     if(i>=0)state.states[i]=deepClone(op.payload);else state.states.push(deepClone(op.payload));return;
+  }
+  if(op.kind==='plan'){
+    const i=state.plans.findIndex(x=>String(x.id)===String(op.entityId));
+    if(op.action==='delete'){if(i>=0)state.plans.splice(i,1);return;}
+    if(i>=0)state.plans[i]=deepClone(op.payload);else state.plans.push(deepClone(op.payload));return;
   }
   if(op.kind==='rangeNote'){
     if(op.action==='delete')delete state.rangeNotes[op.entityId];else state.rangeNotes[op.entityId]=String(op.payload||'');
@@ -197,7 +203,7 @@ function importIncrementalBundle(bundle){
     return true;
   },{sync:false});
   if(!applied)return {ok:false,error:'storage'};
-  return {ok:true,received:appliedCount,events:preview.events,points:preview.points,conflicts:Math.max(preview.conflicts,state.sync.conflicts.length),alreadyReceived:preview.alreadyReceived,sourceDeviceId:bundle.sourceDeviceId,receivedThrough:state.sync.receivedThrough[bundle.sourceDeviceId]||0};
+  return {ok:true,received:appliedCount,events:preview.events,points:preview.points,plans:preview.plans,conflicts:Math.max(preview.conflicts,state.sync.conflicts.length),alreadyReceived:preview.alreadyReceived,sourceDeviceId:bundle.sourceDeviceId,receivedThrough:state.sync.receivedThrough[bundle.sourceDeviceId]||0};
 }
 function appendCurrentSyncEntity(meta,kind,id){
   const current=syncEntitySnapshot(kind,id),action=current.payload===null?'delete':'put';
@@ -265,7 +271,7 @@ function showMacImportPrompt(bundle,token){
   if(existing){if(existing.dataset.token===token)return true;existing.remove();}
   const overlay=document.createElement('div');overlay.id='macImportPrompt';overlay.className='mac-import-backdrop';overlay.dataset.token=token;overlay.setAttribute('role','presentation');
   const dialog=document.createElement('section');dialog.className='mac-import-card';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','macImportTitle');
-  dialog.innerHTML=`<div class="mac-import-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5"/></svg></div><div class="mac-import-copy"><div class="mac-import-eyebrow">${esc(t('macImportEyebrow'))}</div><h2 id="macImportTitle">${esc(t('macImportTitle'))}</h2><p>${esc(t('macImportDescription'))}</p></div><div class="mac-import-counts"><div><strong>${preview.events}</strong><span>${esc(t('macImportEvents'))}</span></div><div><strong>${preview.points}</strong><span>Point</span></div><div><strong>${preview.notes}</strong><span>${esc(t('macImportNotes'))}</span></div></div>${preview.conflicts?`<p class="mac-import-conflict">${esc(t('macImportConflict',{count:preview.conflicts}))}</p>`:''}<div class="mac-import-hint">${esc(t('macImportLaterHint'))}</div><div class="mac-import-actions"><button type="button" class="mac-import-later">${esc(t('macImportLater'))}</button><button type="button" class="mac-import-merge">${esc(t('macImportMerge'))}</button></div><div class="mac-import-status" aria-live="polite"></div>`;
+  dialog.innerHTML=`<div class="mac-import-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5"/></svg></div><div class="mac-import-copy"><div class="mac-import-eyebrow">${esc(t('macImportEyebrow'))}</div><h2 id="macImportTitle">${esc(t('macImportTitle'))}</h2><p>${esc(t('macImportDescription'))}</p></div><div class="mac-import-counts"><div><strong>${preview.events}</strong><span>${esc(t('macImportEvents'))}</span></div><div><strong>${preview.points}</strong><span>Point</span></div><div><strong>${preview.plans}</strong><span>${esc(t('macImportPlans'))}</span></div><div><strong>${preview.notes}</strong><span>${esc(t('macImportNotes'))}</span></div></div>${preview.conflicts?`<p class="mac-import-conflict">${esc(t('macImportConflict',{count:preview.conflicts}))}</p>`:''}<div class="mac-import-hint">${esc(t('macImportLaterHint'))}</div><div class="mac-import-actions"><button type="button" class="mac-import-later">${esc(t('macImportLater'))}</button><button type="button" class="mac-import-merge">${esc(t('macImportMerge'))}</button></div><div class="mac-import-status" aria-live="polite"></div>`;
   overlay.append(dialog);document.body.append(overlay);
   const post=(type,status)=>{if(window.webkit?.messageHandlers?.lifeTraceSync)window.webkit.messageHandlers.lifeTraceSync.postMessage({type,token,status});};
   const dismiss=()=>{overlay.remove();post('defer-import',t('macImportDeferredStatus'));};

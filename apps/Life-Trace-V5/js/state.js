@@ -12,6 +12,13 @@ let lastMutationBefore=null;
 function now(){return Date.now();}
 function uid(prefix){return `${prefix}_${now()}_${Math.random().toString(36).slice(2,8)}`;}
 function timezoneOffset(ts=now()){return new Date(ts).getTimezoneOffset();}
+function normalizeCurrencyCode(value='CNY'){const code=String(value||'CNY').trim().toUpperCase();if(!/^[A-Z]{3}$/.test(code))return 'CNY';try{new Intl.NumberFormat('en',{style:'currency',currency:code});return code;}catch(_){return 'CNY';}}
+function currencyDigits(value='CNY'){try{return new Intl.NumberFormat('en',{style:'currency',currency:normalizeCurrencyCode(value)}).resolvedOptions().maximumFractionDigits;}catch(_){return 2;}}
+function currencyScale(value='CNY'){return 10**currencyDigits(value);}
+function moneyToMinor(value,currency='CNY'){const amount=Number(value),scale=currencyScale(currency);if(!Number.isFinite(amount)||amount<=0)return null;const scaled=amount*scale,minor=Math.round(scaled);if(Math.abs(scaled-minor)>1e-6)return null;return Number.isSafeInteger(minor)&&minor>0?minor:null;}
+function moneyFromMinor(value,currency='CNY'){return Number(value)/currencyScale(currency);}
+function formatMoney(value,currency='CNY',locale=typeof uiLocale==='string'?uiLocale:'zh-CN'){const code=normalizeCurrencyCode(currency),digits=currencyDigits(code);return new Intl.NumberFormat(locale,{style:'currency',currency:code,minimumFractionDigits:digits,maximumFractionDigits:digits}).format(moneyFromMinor(value,code));}
+function currencyNarrowSymbol(value='CNY',locale=typeof uiLocale==='string'?uiLocale:'zh-CN'){const code=normalizeCurrencyCode(value);return new Intl.NumberFormat(locale,{style:'currency',currency:code,currencyDisplay:'narrowSymbol'}).formatToParts(1).find(part=>part.type==='currency')?.value||code;}
 function pointRecordFields(recordType='text',data=null){
   if(recordType==='transaction'){
     const amountMinor=Number(data?.flowMinor??data?.amountMinor),legacyModel=data?.model,kind=data?.kind==='income'?'income':data?.kind==='transfer'?'transfer':'expense';
@@ -34,7 +41,7 @@ function pointRecordFields(recordType='text',data=null){
       }
     }
     if(!outAccount||!inAccount)return false;
-    return {recordType:'transaction',data:{outAccount,flowMinor:amountMinor,inAccount,tag,currency:String(data?.currency||'CNY').slice(0,3)}};
+    return {recordType:'transaction',data:{outAccount,flowMinor:amountMinor,inAccount,tag,currency:normalizeCurrencyCode(data?.currency)}};
   }
   if(recordType==='measurement'){
     const value=Number(data?.value),unit=String(data?.unit||'').trim().slice(0,20);
@@ -357,7 +364,7 @@ function deleteUnusedState(id){return transact(()=>{const s=stateById(id);if(!s|
 function replaceFromImport(payload){const incoming=migrate(payload),before=deepClone(state);incoming.sync=deepClone(before.sync);state=incoming;normalizeState();recordLocalSyncChanges(before,state);if(!writeStoredState(state)){state=before;return false;}return true;}
 function mergeFromImport(payload){
   const inc=migrate(payload);normalizeIncoming(inc);
-  let addedEvents=0,addedPoints=0,skippedConflicts=0;
+  let addedEvents=0,addedPoints=0,addedPlans=0,skippedConflicts=0,skippedPlanConflicts=0;
   const ok=transact(()=>{
     for(const s of inc.states){if(!state.states.some(x=>x.id===s.id))state.states.push(s);}
     const ids=new Set(state.events.map(e=>e.id));
@@ -367,8 +374,9 @@ function mergeFromImport(payload){
       state.events.push(deepClone(e));ids.add(e.id);addedEvents++;if(inc.rangeNotes?.[e.id])state.rangeNotes[e.id]=inc.rangeNotes[e.id];
     }
     const pids=new Set(state.points.map(p=>p.id));for(const p of inc.points){if(!pids.has(p.id)){state.points.push(deepClone(p));pids.add(p.id);addedPoints++;}}
+    const planById=new Map(state.plans.map(p=>[String(p.id),p]));for(const p of inc.plans){const existing=planById.get(String(p.id));if(!existing){const copy=deepClone(p);state.plans.push(copy);planById.set(String(p.id),copy);addedPlans++;}else if(Number(existing.at)!==Number(p.at)||existing.text!==p.text||existing.repeat!==p.repeat||!!existing.needsReschedule!==!!p.needsReschedule)skippedPlanConflicts++;}
     return true;
   });
-  return ok?{addedEvents,addedPoints,skippedConflicts}:false;
+  return ok?{addedEvents,addedPoints,addedPlans,skippedConflicts,skippedPlanConflicts}:false;
 }
-function normalizeIncoming(x){if(!Array.isArray(x.events))x.events=[];if(!Array.isArray(x.points))x.points=[];if(!Array.isArray(x.states))x.states=[];if(!x.rangeNotes||typeof x.rangeNotes!=='object')x.rangeNotes={};}
+function normalizeIncoming(x){if(!Array.isArray(x.events))x.events=[];if(!Array.isArray(x.points))x.points=[];if(!Array.isArray(x.plans))x.plans=[];if(!Array.isArray(x.states))x.states=[];if(!x.rangeNotes||typeof x.rangeNotes!=='object')x.rangeNotes={};}
