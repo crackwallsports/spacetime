@@ -3,6 +3,7 @@
   if (!root) return;
 
   const QUERY_KEYS = ["q", "tag", "year", "type", "sort"];
+  const TYPE_OPTIONS = [{ value: "", label: "All types" }, { value: "post", label: "Posts" }, { value: "app", label: "Apps" }];
   const DEFAULT_SORT = "newest";
   const PAGE_SIZE = 30;
   const initialQuery = new URLSearchParams(window.location.search);
@@ -47,8 +48,10 @@
       localOnly: value.localOnly === true,
       tags,
       post: value.post === true,
+      app: value.app === true,
       excerpt,
       cover: typeof value.cover === "string" ? value.cover : "",
+      playback: value.playback === "gif" || value.playback === "video" ? value.playback : "",
       searchable: [title, excerpt, ...tags].join(" ").toLowerCase(),
     };
   }
@@ -69,11 +72,11 @@
     const query = (state.query.get("q") || "").trim().toLowerCase();
     const tag = state.query.get("tag") || "";
     const year = state.query.get("year") || "";
-    const onlyPosts = state.query.get("type") === "post";
+    const type = TYPE_OPTIONS.find(option => option.value === state.query.get("type"))?.value;
     const sort = state.query.get("sort") === "oldest" ? "oldest" : DEFAULT_SORT;
     const direction = sort === "oldest" ? 1 : -1;
     return state.all.filter((entry) => {
-      return (!query || entry.searchable.includes(query)) && (!tag || entry.tags.includes(tag)) && (!year || entry.date.startsWith(year)) && (!onlyPosts || entry.post);
+      return (!query || entry.searchable.includes(query)) && (!tag || entry.tags.includes(tag)) && (!year || entry.date.startsWith(year)) && (!type || entry[type]);
     }).sort((left, right) => {
       const dateDifference = (dateValue(left.date) - dateValue(right.date)) * direction;
       if (dateDifference) return dateDifference;
@@ -92,7 +95,8 @@
     const tags = displayTags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
     const datetime = entry.date ? ` datetime="${escapeHtml(entry.date)}"` : "";
     const localOnly = entry.localOnly ? '<span class="local-only-badge">Local only</span>' : "";
-    return `<article class="archive-card ${hasCover ? "has-cover" : "text-card"}"><a href="${escapeHtml(siteUrl(entry.url) || "#")}">${media}<div class="archive-card-body"><div class="archive-card-meta"><time${datetime}>${escapeHtml(formatDate(entry.date))}</time>${localOnly}</div><h2>${escapeHtml(entry.title || "Untitled Page")}</h2>${entry.excerpt ? `<p>${escapeHtml(entry.excerpt)}</p>` : ""}${tags ? `<div class="archive-card-tags">${tags}</div>` : ""}</div></a></article>`;
+    const playback = entry.playback ? `<span class="media-playback-badge">${entry.playback === "gif" ? "GIF" : "▶ Video"}</span>` : "";
+    return `<article class="archive-card ${hasCover ? "has-cover" : "text-card"}"><a href="${escapeHtml(siteUrl(entry.url) || "#")}">${media}<div class="archive-card-body"><div class="archive-card-meta"><time${datetime}>${escapeHtml(formatDate(entry.date))}</time>${localOnly}${playback}</div><h2>${escapeHtml(entry.title || "Untitled Page")}</h2>${entry.excerpt ? `<p>${escapeHtml(entry.excerpt)}</p>` : ""}${tags ? `<div class="archive-card-tags">${tags}</div>` : ""}</div></a></article>`;
   }
 
   function selectControl(key, label, options, selected) {
@@ -109,7 +113,8 @@
     const query = state.query.get("q");
     if (query) filters.push(`<button type="button" data-clear-filter="q">Search: ${escapeHtml(query)}<span aria-hidden="true"> ×</span></button>`);
     if (state.query.get("tag")) filters.push(`<button type="button" data-clear-filter="tag">Tag: ${escapeHtml(state.query.get("tag"))}<span aria-hidden="true"> ×</span></button>`);
-    if (state.query.get("type") === "post") filters.push('<button type="button" data-clear-filter="type">Posts<span aria-hidden="true"> ×</span></button>');
+    const type = TYPE_OPTIONS.find(option => option.value && option.value === state.query.get("type"));
+    if (type) filters.push(`<button type="button" data-clear-filter="type">${escapeHtml(type.label)}<span aria-hidden="true"> ×</span></button>`);
     if (state.query.get("year")) filters.push(`<button type="button" data-clear-filter="year">Year: ${escapeHtml(state.query.get("year"))}<span aria-hidden="true"> ×</span></button>`);
     if (state.query.get("sort") === "oldest") filters.push(`<button type="button" data-clear-filter="sort">Sort: Oldest<span aria-hidden="true"> ×</span></button>`);
     container.hidden = filters.length === 0;
@@ -168,7 +173,7 @@
     const years = [...new Set(state.all.map((entry) => entry.date.slice(0, 4)).filter((year) => /^\d{4}$/.test(year)))].sort().reverse();
     const tags = [...new Set(state.all.flatMap((entry) => entry.tags))].sort((left, right) => left.localeCompare(right));
     const options = {
-      type: [{ value: "", label: "All types" }, { value: "post", label: "Posts" }],
+      type: TYPE_OPTIONS,
       tag: [{ value: "", label: "All tags" }, ...tags.map((tag) => ({ value: tag, label: tag }))],
       year: [{ value: "", label: "All years" }, ...years.map((year) => ({ value: year, label: year }))],
     };
@@ -271,5 +276,12 @@
     }
   }
 
+  root.addEventListener("error", (event) => {
+    const media = event.target.closest?.(".archive-card-media");
+    const card = media?.closest(".archive-card");
+    if (!card?.querySelector(".media-playback-badge")) return;
+    media.hidden = true;
+    card.classList.replace("has-cover", "text-card");
+  }, true);
   loadIndex();
 })();

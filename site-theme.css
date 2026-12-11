@@ -8,8 +8,8 @@
   --page-font-size: 18px;
   --page-line-height: 1.76;
   --page-image-radius: 11px;
-  --page-body-font: Georgia, "Times New Roman", serif;
-  --page-heading-font: Arial, Helvetica, sans-serif;
+  --page-body-font: Inter, "Rabbit Han Sans SC", Arial, sans-serif;
+  --page-heading-font: Inter, "Rabbit Han Sans SC", Arial, sans-serif;
   --page-h1-size: 39px;
   --page-h2-size: 29px;
   --page-h3-size: 22px;
@@ -23,4 +23,5 @@
   --page-cover-fit: cover;
   --page-cover-width: 560px;
   --page-cover-radius: 12px;
+  --site-ui-font: Inter, "Rabbit Han Sans SC", Arial, sans-serif;
 }

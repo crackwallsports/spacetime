@@ -8,6 +8,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "一个本地水果店库存管理应用",
     "cover": "/spacetime/Pages/20260904T234832913/%E9%B2%9C%E6%9E%9C%E9%93%BA-%E5%BA%93%E5%AD%98%E7%B0%BF-1.jpg"
   },
@@ -20,6 +21,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "Life-Arc 是一款本地优先的个人事项管理工具。 它帮助你记录要做的事、安排时间，并追踪事情如何推进与结束。",
     "cover": "/spacetime/Pages/20261206T170117011/Screenshot-025.webp"
   },
@@ -32,6 +34,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "一个 local-first 的个人状态记录器。",
     "cover": "/spacetime/Pages/20260918T175500171/Screenshot-macos.webp"
   },
@@ -44,6 +47,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "Life Trace · Stream",
     "cover": "/spacetime/Pages/20261018T210758556/Screenshot-V5.webp"
   },
@@ -56,6 +60,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "LPLF 入门 Demo",
     "cover": "/spacetime/Pages/20260918T162047831/%E8%BD%BB%E9%87%8F%E8%AE%B0%E8%B4%A6%E6%BC%94%E7%A4%BA-%E5%B0%81%E9%9D%A2.webp"
   },
@@ -68,6 +73,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "把 Markdown 变成可直接交付的页面成品。",
     "cover": "/spacetime/Pages/20261210T215501120/Screenshot-v1.webp"
   },
@@ -80,6 +86,7 @@
     "tags": [
       "项目"
     ],
+    "app": true,
     "excerpt": "以时间为轴，以状态为面，以因果为线，观察历史如何一步步演化。",
     "cover": "/spacetime/Pages/20260905T010849870/%E5%8E%86%E5%8F%B2%E6%BC%94%E5%8C%96%E5%9B%BE%E8%B0%B1-%E8%B5%A4%E5%A3%81%E4%B9%8B%E6%88%98.webp"
   },
@@ -635,7 +642,8 @@
     "tags": [],
     "post": true,
     "excerpt": "我让 AI 帮我写了桌面窗口列表和跳转, macOS的系统手势操作很赞, 但具体窗口切换不方便, 因为很多窗口叠加在一起, 做成窗口大纲更方便!",
-    "cover": ""
+    "cover": "https://pbs.twimg.com/amplify_video_thumb/2111854680208797696/img/TooP63O0Q1dwlmvP.jpg",
+    "playback": "video"
   },
   {
     "id": "20261211T164407813",
@@ -910,7 +918,8 @@
     "tags": [],
     "post": true,
     "excerpt": "GPT可以直接生成GIF了，有趣 😄",
-    "cover": ""
+    "cover": "https://pbs.twimg.com/tweet_video_thumb/HWUywYqasAA3kwd.jpg",
+    "playback": "gif"
   },
   {
     "id": "20261211T164407788",
@@ -921,7 +930,8 @@
     "tags": [],
     "post": true,
     "excerpt": "哈哈哈 😄",
-    "cover": ""
+    "cover": "https://pbs.twimg.com/tweet_video_thumb/HWU3AXjbsAAscmI.jpg",
+    "playback": "gif"
   },
   {
     "id": "20261211T164407787",
@@ -943,7 +953,8 @@
     "tags": [],
     "post": true,
     "excerpt": "在 X 查看",
-    "cover": ""
+    "cover": "https://pbs.twimg.com/tweet_video_thumb/HWXaBXJXEAAoOCo.jpg",
+    "playback": "gif"
   },
   {
     "id": "20261211T164407785",
@@ -1152,7 +1163,8 @@
     "tags": [],
     "post": true,
     "excerpt": "滚钱 Roll money",
-    "cover": ""
+    "cover": "https://pbs.twimg.com/tweet_video_thumb/HW5cHrmbUAAtnf0.jpg",
+    "playback": "gif"
   },
   {
     "id": "20261211T164407766",
@@ -1559,14 +1571,15 @@
     "tags": [],
     "post": true,
     "excerpt": "摇滚三国-三顾茅庐",
-    "cover": "https://pbs.twimg.com/media/HYn8Dm4XgAAh4dA.jpg?name=orig"
+    "cover": "https://pbs.twimg.com/media/HYn8Dm4XgAAh4dA.jpg?name=orig",
+    "playback": "video"
   },
   {
     "id": "20261211T164407729",
     "url": "/spacetime/Pages/20261211T164407729/",
     "title": "龟兔赛跑 ? 🤣",
     "date": "2026-12-04T01:40:26.000Z",
-    "updated": "2026-12-04T01:40:26.000Z",
+    "updated": "2026-12-11T20:07:00+08:00",
     "tags": [],
     "post": true,
     "excerpt": "龟兔赛跑 ? 🤣",
@@ -1636,7 +1649,8 @@
     "tags": [],
     "post": true,
     "excerpt": "兔子变身…….",
-    "cover": ""
+    "cover": "https://pbs.twimg.com/tweet_video_thumb/HYvb3YTboAALsMg.jpg",
+    "playback": "gif"
   },
   {
     "id": "20261211T164407722",

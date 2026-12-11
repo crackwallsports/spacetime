@@ -1,0 +1,24 @@
+RabbitSite reading typefaces
+
+Inter 4.1
+  https://github.com/rsms/inter/tree/v4.1/docs/font-files
+  Original InterVariable and InterVariable-Italic WOFF2.
+  License and copyright notice in OFL-inter.txt.
+
+Literata 3, Google Fonts web release v40
+  https://github.com/googlefonts/literata
+  Original Latin variable WOFF2, normal and italic, from:
+  https://fonts.gstatic.com/s/literata/v40/or38Q6P12-iJxAIgLa78DkrbXsDgk0oVDaDlbJ5W7i5aOg.woff2
+  https://fonts.gstatic.com/s/literata/v40/or3yQ6P12-iJxAIgLYT1PLs1Zd0nfUwAbeGVKq5U5Cl4OOCT.woff2
+  License and copyright notice in OFL-literata.txt.
+
+Source Han Sans and Source Han Serif, Mainland China region subset
+  https://github.com/adobe-fonts/source-han-sans/tree/a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2/Variable/WOFF2/TTF/Subset
+  https://github.com/adobe-fonts/source-han-serif/tree/7889f11bf31170b5d092a083b357c8c8130f89e0/Variable/WOFF2/TTF/Subset
+  SourceHanSansCN-VF.ttf.woff2 and SourceHanSerifCN-VF.ttf.woff2.
+  RabbitSite split each source into unicode-range subsets with FontTools
+  4.69.1. The common subset contains GB2312 Level 1 characters and punctuation.
+  Remaining mapped codepoints are partitioned in ascending order, first two
+  sets of 1,800 and then sets of up to 10,400. All mapped codepoints and variable weight ranges are retained.
+  Modified families are named Rabbit Han Sans SC and Rabbit Han Serif SC.
+  License and copyright notices in OFL-han-sans.txt and OFL-han-serif.txt.
