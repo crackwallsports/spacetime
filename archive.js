@@ -143,6 +143,16 @@
     resultsRoot.innerHTML = visible.length ? visible.map(card).join("") : `<div class="archive-empty"><p>${emptyMessage}</p>${hasActiveFilters() ? '<button type="button" class="archive-clear-filters" data-archive-clear-filters>Clear filters</button>' : ""}</div>`;
     root.querySelector("[data-archive-count]").textContent = `${results.length} Page${results.length === 1 ? "" : "s"}`;
     root.querySelector("[data-archive-page]").textContent = `Page ${state.page} of ${totalPages}`;
+    const navigation = root.querySelector(".archive-navigation");
+    navigation.hidden = totalPages === 1;
+    const nearby = new Set([1, state.page - 1, state.page, state.page + 1, totalPages]);
+    const pages = totalPages <= 5 ? Array.from({ length: totalPages }, (_, index) => index + 1)
+      : [...nearby].filter((page) => page >= 1 && page <= totalPages).sort((a, b) => a - b);
+    root.querySelector("[data-archive-page-buttons]").innerHTML = pages.map((page, index) => {
+      const gap = index > 0 && page - pages[index - 1] > 1;
+      if (gap && page - pages[index - 1] === 2) return pageButton(page - 1) + pageButton(page);
+      return (gap ? '<span class="archive-page-gap" aria-hidden="true">…</span>' : "") + pageButton(page);
+    }).join("");
     root.querySelector("[data-archive-prev]").disabled = state.page <= 1;
     root.querySelector("[data-archive-next]").disabled = state.page >= totalPages;
     const clearSearch = root.querySelector("[data-archive-clear-search]");
@@ -156,6 +166,10 @@
     });
     updateUrl();
     if (focusResults) root.querySelector("#archive-results-heading")?.focus({ preventScroll: true });
+  }
+
+  function pageButton(page) {
+    return `<button type="button" data-archive-go="${page}" aria-label="Page ${page}"${page === state.page ? ' aria-current="page"' : ""}>${page}</button>`;
   }
 
   function normalizeQuery(options) {
@@ -180,7 +194,7 @@
     normalizeQuery(options);
     removeOutsideListener();
     const sortOptions = [{ value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }];
-    root.innerHTML = `<section class="archive-controls"><label class="archive-search"><span>Search</span><div class="archive-search-field"><input data-archive-query aria-label="Search title, tag, or excerpt" type="search" placeholder="Title, tag, or excerpt" value="${escapeHtml(state.query.get("q") || "")}"><button type="button" data-archive-clear-search aria-label="Clear search" hidden>Clear</button></div></label>${selectControl("tag", "Tag", options.tag, state.query.get("tag") || "")}${selectControl("year", "Year", options.year, state.query.get("year") || "")}${selectControl("type", "Type", options.type, state.query.get("type") || "")}${selectControl("sort", "Sort", sortOptions, state.query.get("sort") || DEFAULT_SORT)}</section><div class="archive-active-filters" data-archive-active-filters hidden></div><div class="archive-summary" role="status" aria-live="polite"><strong data-archive-count></strong><span data-archive-page></span></div><h2 id="archive-results-heading" class="archive-visually-hidden" tabindex="-1">Archive results</h2><section class="archive-results" aria-live="polite" aria-labelledby="archive-results-heading" data-archive-results></section><nav class="archive-navigation" aria-label="Archive pagination"><button data-archive-prev aria-label="Previous Archive page" type="button">Previous</button><button data-archive-next aria-label="Next Archive page" type="button">Next</button></nav>`;
+    root.innerHTML = `<section class="archive-controls"><label class="archive-search"><span>Search</span><div class="archive-search-field"><input data-archive-query aria-label="Search title, tag, or excerpt" type="search" placeholder="Title, tag, or excerpt" value="${escapeHtml(state.query.get("q") || "")}"><button type="button" data-archive-clear-search aria-label="Clear search" hidden>Clear</button></div></label>${selectControl("tag", "Tag", options.tag, state.query.get("tag") || "")}${selectControl("year", "Year", options.year, state.query.get("year") || "")}${selectControl("type", "Type", options.type, state.query.get("type") || "")}${selectControl("sort", "Sort", sortOptions, state.query.get("sort") || DEFAULT_SORT)}</section><div class="archive-active-filters" data-archive-active-filters hidden></div><div class="archive-summary" role="status" aria-live="polite"><strong data-archive-count></strong><span data-archive-page></span></div><h2 id="archive-results-heading" class="archive-visually-hidden" tabindex="-1">Archive results</h2><section class="archive-results" aria-live="polite" aria-labelledby="archive-results-heading" data-archive-results></section><nav class="archive-navigation" aria-label="Archive pagination"><button data-archive-prev aria-label="Previous Archive page" type="button"><span class="archive-page-arrow" aria-hidden="true">‹</span><span class="archive-page-label">Previous</span></button><span class="archive-page-buttons" data-archive-page-buttons></span><button data-archive-next aria-label="Next Archive page" type="button"><span class="archive-page-label">Next</span><span class="archive-page-arrow" aria-hidden="true">›</span></button></nav>`;
     const query = root.querySelector("[data-archive-query]");
     query.addEventListener("input", () => {
       const value = query.value.trim();
@@ -240,15 +254,15 @@
     const outsideListener = (event) => { if (!root.contains(event.target)) closeMenus(); };
     document.addEventListener("pointerdown", outsideListener);
     removeOutsideListener = () => document.removeEventListener("pointerdown", outsideListener);
-    root.querySelector("[data-archive-prev]").addEventListener("click", () => {
-      state.page -= 1;
+    root.querySelector(".archive-navigation").addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button || button.disabled) return;
+      const page = button.hasAttribute("data-archive-next") ? state.page + 1
+        : button.hasAttribute("data-archive-prev") ? state.page - 1 : Number(button.dataset.archiveGo);
+      if (page === state.page) return;
+      state.page = page;
       render({ focusResults: true });
-      window.scrollTo({ top: root.offsetTop, behavior: "smooth" });
-    });
-    root.querySelector("[data-archive-next]").addEventListener("click", () => {
-      state.page += 1;
-      render({ focusResults: true });
-      window.scrollTo({ top: root.offsetTop, behavior: "smooth" });
+      root.querySelector(".archive-summary").scrollIntoView({ block: "start", behavior: "instant" });
     });
   }
 
@@ -280,8 +294,7 @@
     const media = event.target.closest?.(".archive-card-media");
     const card = media?.closest(".archive-card");
     if (!card?.querySelector(".media-playback-badge")) return;
-    media.hidden = true;
-    card.classList.replace("has-cover", "text-card");
+    event.target.hidden = true;
   }, true);
   loadIndex();
 })();
