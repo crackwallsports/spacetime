@@ -2,7 +2,7 @@
   const root = document.querySelector("[data-archive-root]");
   if (!root) return;
 
-  const QUERY_KEYS = ["q", "tag", "year", "sort"];
+  const QUERY_KEYS = ["q", "tag", "year", "type", "sort"];
   const DEFAULT_SORT = "newest";
   const PAGE_SIZE = 30;
   const initialQuery = new URLSearchParams(window.location.search);
@@ -46,6 +46,7 @@
       date: typeof value.date === "string" ? value.date : "",
       localOnly: value.localOnly === true,
       tags,
+      post: value.post === true,
       excerpt,
       cover: typeof value.cover === "string" ? value.cover : "",
       searchable: [title, excerpt, ...tags].join(" ").toLowerCase(),
@@ -61,17 +62,18 @@
   }
 
   function hasActiveFilters() {
-    return Boolean(state.query.get("q") || state.query.get("tag") || state.query.get("year") || state.query.get("sort") === "oldest");
+    return Boolean(state.query.get("q") || state.query.get("tag") || state.query.get("year") || state.query.get("type") || state.query.get("sort") === "oldest");
   }
 
   function filtered() {
     const query = (state.query.get("q") || "").trim().toLowerCase();
     const tag = state.query.get("tag") || "";
     const year = state.query.get("year") || "";
+    const onlyPosts = state.query.get("type") === "post";
     const sort = state.query.get("sort") === "oldest" ? "oldest" : DEFAULT_SORT;
     const direction = sort === "oldest" ? 1 : -1;
     return state.all.filter((entry) => {
-      return (!query || entry.searchable.includes(query)) && (!tag || entry.tags.includes(tag)) && (!year || entry.date.startsWith(year));
+      return (!query || entry.searchable.includes(query)) && (!tag || entry.tags.includes(tag)) && (!year || entry.date.startsWith(year)) && (!onlyPosts || entry.post);
     }).sort((left, right) => {
       const dateDifference = (dateValue(left.date) - dateValue(right.date)) * direction;
       if (dateDifference) return dateDifference;
@@ -95,7 +97,7 @@
 
   function selectControl(key, label, options, selected) {
     const current = options.find((option) => option.value === selected) || options[0];
-    const ariaLabel = key === "tag" ? "Filter by tag" : key === "year" ? "Filter by year" : "Sort Pages";
+    const ariaLabel = key === "tag" ? "Filter by tag" : key === "year" ? "Filter by year" : key === "type" ? "Filter by type" : "Sort Pages";
     const menuId = `archive-${key}-options`;
     return `<label class="archive-filter"><span>${label}</span><div class="archive-select" data-archive-select="${key}"><button type="button" class="archive-select-trigger" aria-label="${ariaLabel}" aria-haspopup="listbox" aria-controls="${menuId}" aria-expanded="false"><span data-archive-selected>${escapeHtml(current.label)}</span><span class="archive-select-chevron" aria-hidden="true"></span></button><div class="archive-select-menu" id="${menuId}" role="listbox" hidden>${options.map((option) => `<button type="button" role="option" tabindex="-1" aria-selected="${option.value === current.value}" data-value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</button>`).join("")}</div></div></label>`;
   }
@@ -107,6 +109,7 @@
     const query = state.query.get("q");
     if (query) filters.push(`<button type="button" data-clear-filter="q">Search: ${escapeHtml(query)}<span aria-hidden="true"> ×</span></button>`);
     if (state.query.get("tag")) filters.push(`<button type="button" data-clear-filter="tag">Tag: ${escapeHtml(state.query.get("tag"))}<span aria-hidden="true"> ×</span></button>`);
+    if (state.query.get("type") === "post") filters.push('<button type="button" data-clear-filter="type">Posts<span aria-hidden="true"> ×</span></button>');
     if (state.query.get("year")) filters.push(`<button type="button" data-clear-filter="year">Year: ${escapeHtml(state.query.get("year"))}<span aria-hidden="true"> ×</span></button>`);
     if (state.query.get("sort") === "oldest") filters.push(`<button type="button" data-clear-filter="sort">Sort: Oldest<span aria-hidden="true"> ×</span></button>`);
     container.hidden = filters.length === 0;
@@ -154,7 +157,7 @@
     const query = state.query.get("q")?.trim() || "";
     if (query) state.query.set("q", query);
     else state.query.delete("q");
-    for (const key of ["tag", "year"]) {
+    for (const key of ["tag", "year", "type"]) {
       const value = state.query.get(key) || "";
       if (!options[key].some((option) => option.value === value)) state.query.delete(key);
     }
@@ -165,13 +168,14 @@
     const years = [...new Set(state.all.map((entry) => entry.date.slice(0, 4)).filter((year) => /^\d{4}$/.test(year)))].sort().reverse();
     const tags = [...new Set(state.all.flatMap((entry) => entry.tags))].sort((left, right) => left.localeCompare(right));
     const options = {
+      type: [{ value: "", label: "All types" }, { value: "post", label: "Posts" }],
       tag: [{ value: "", label: "All tags" }, ...tags.map((tag) => ({ value: tag, label: tag }))],
       year: [{ value: "", label: "All years" }, ...years.map((year) => ({ value: year, label: year }))],
     };
     normalizeQuery(options);
     removeOutsideListener();
     const sortOptions = [{ value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }];
-    root.innerHTML = `<section class="archive-controls"><label class="archive-search"><span>Search</span><div class="archive-search-field"><input data-archive-query aria-label="Search title, tag, or excerpt" type="search" placeholder="Title, tag, or excerpt" value="${escapeHtml(state.query.get("q") || "")}"><button type="button" data-archive-clear-search aria-label="Clear search" hidden>Clear</button></div></label>${selectControl("tag", "Tag", options.tag, state.query.get("tag") || "")}${selectControl("year", "Year", options.year, state.query.get("year") || "")}${selectControl("sort", "Sort", sortOptions, state.query.get("sort") || DEFAULT_SORT)}</section><div class="archive-active-filters" data-archive-active-filters hidden></div><div class="archive-summary" role="status" aria-live="polite"><strong data-archive-count></strong><span data-archive-page></span></div><h2 id="archive-results-heading" class="archive-visually-hidden" tabindex="-1">Archive results</h2><section class="archive-results" aria-live="polite" aria-labelledby="archive-results-heading" data-archive-results></section><nav class="archive-navigation" aria-label="Archive pagination"><button data-archive-prev aria-label="Previous Archive page" type="button">Previous</button><button data-archive-next aria-label="Next Archive page" type="button">Next</button></nav>`;
+    root.innerHTML = `<section class="archive-controls"><label class="archive-search"><span>Search</span><div class="archive-search-field"><input data-archive-query aria-label="Search title, tag, or excerpt" type="search" placeholder="Title, tag, or excerpt" value="${escapeHtml(state.query.get("q") || "")}"><button type="button" data-archive-clear-search aria-label="Clear search" hidden>Clear</button></div></label>${selectControl("tag", "Tag", options.tag, state.query.get("tag") || "")}${selectControl("year", "Year", options.year, state.query.get("year") || "")}${selectControl("type", "Type", options.type, state.query.get("type") || "")}${selectControl("sort", "Sort", sortOptions, state.query.get("sort") || DEFAULT_SORT)}</section><div class="archive-active-filters" data-archive-active-filters hidden></div><div class="archive-summary" role="status" aria-live="polite"><strong data-archive-count></strong><span data-archive-page></span></div><h2 id="archive-results-heading" class="archive-visually-hidden" tabindex="-1">Archive results</h2><section class="archive-results" aria-live="polite" aria-labelledby="archive-results-heading" data-archive-results></section><nav class="archive-navigation" aria-label="Archive pagination"><button data-archive-prev aria-label="Previous Archive page" type="button">Previous</button><button data-archive-next aria-label="Next Archive page" type="button">Next</button></nav>`;
     const query = root.querySelector("[data-archive-query]");
     query.addEventListener("input", () => {
       const value = query.value.trim();
