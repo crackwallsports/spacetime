@@ -275,11 +275,17 @@
 
   async function loadIndex() {
     removeOutsideListener();
-    root.innerHTML = '<p class="archive-empty archive-loading" role="status" aria-live="polite">Loading Pages…</p>';
     try {
-      const response = await fetch(`${basePath}/page-index.json`, { cache: "no-store" });
-      if (!response.ok) throw new Error("Archive index unavailable");
-      const entries = await response.json();
+      const embedded = document.getElementById("archive-index");
+      let entries;
+      if (embedded) {
+        entries = JSON.parse(embedded.textContent);
+      } else {
+        root.innerHTML = '<p class="archive-empty archive-loading" role="status" aria-live="polite">Loading Pages…</p>';
+        const response = await fetch(`${basePath}/page-index.json`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Archive index unavailable");
+        entries = await response.json();
+      }
       if (!Array.isArray(entries)) throw new Error("Archive index malformed");
       state.all = entries.map(normalizeEntry);
       controls();

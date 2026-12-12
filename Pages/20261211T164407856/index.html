@@ -122,11 +122,37 @@ AI不也是按每一步逻辑进行推导吗？<br>
       window.history.back();
     });
   }
+  const listingLinks = [];
+  const prefetched = new Set();
+  const prefetch = (url) => {
+    const connection = navigator.connection;
+    if (document.hidden || connection?.saveData || /2g$/.test(connection?.effectiveType || "") || prefetched.has(url.href)) return;
+    const hint = document.createElement("link");
+    hint.rel = "prefetch";
+    hint.href = url.href;
+    document.head.append(hint);
+    prefetched.add(url.href);
+  };
   document.querySelectorAll(".site-header nav a").forEach((link) => {
     try {
-      if (sitePath(new URL(link.href).pathname) === sitePath(currentPath)) link.setAttribute("aria-current", "page");
+      const url = new URL(link.href);
+      const route = sitePath(url.pathname);
+      if (route === sitePath(currentPath)) link.setAttribute("aria-current", "page");
+      else if (url.origin === location.origin && ["/Now.html", "/Archive.html", "/Projects.html"].includes(route)) {
+        listingLinks.push(url);
+        link.addEventListener("pointerenter", () => prefetch(url));
+        link.addEventListener("focus", () => prefetch(url));
+      }
     } catch {}
   });
+  if (document.querySelector(".special-home") && listingLinks.length) {
+    const warmListings = () => {
+      if ("requestIdleCallback" in window) requestIdleCallback(() => listingLinks.forEach(prefetch));
+      else setTimeout(() => listingLinks.forEach(prefetch), 250);
+    };
+    if (document.readyState === "complete") warmListings();
+    else window.addEventListener("load", warmListings, { once: true });
+  }
 })();
 </script>
   <script>
@@ -349,20 +375,6 @@ const bindReadingToolbar = function bindReadingToolbar(article) {
       });
     });
   };
-  const bindNowImages = () => {
-    document.querySelectorAll('.now-card-media img').forEach((image) => {
-      const markFailed = () => {
-        const item = image.closest('.now-card-media-item');
-        if (!item) return;
-        item.classList.add('is-image-error');
-        image.hidden = true;
-        const fallback = item.querySelector('.now-card-media-fallback');
-        if (fallback) fallback.hidden = false;
-      };
-      image.addEventListener('error', markFailed, { once: true });
-      if (image.complete && image.naturalWidth === 0) markFailed();
-    });
-  };
   const bindPageReading = () => {
     const article = document.querySelector(".single-page > article.page-content");
     if (article) bindReadingToolbar(article);
@@ -427,7 +439,6 @@ const bindReadingToolbar = function bindReadingToolbar(article) {
     setActiveHeading();
     bindImageLightbox();
     document.querySelectorAll('.single-page .page-gallery').forEach(bindGalleryCarousel);
-    bindNowImages();
     const tocMobileToggle = document.querySelector('.page-toc-mobile-toggle');
     const tocList = document.getElementById('page-toc-list');
     if (tocMobileToggle && tocList) {
