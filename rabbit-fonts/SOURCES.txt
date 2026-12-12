@@ -18,7 +18,10 @@ Source Han Sans and Source Han Serif, Mainland China region subset
   SourceHanSansCN-VF.ttf.woff2 and SourceHanSerifCN-VF.ttf.woff2.
   RabbitSite split each source into unicode-range subsets with FontTools
   4.69.1. The common subset contains GB2312 Level 1 characters and punctuation.
-  Remaining mapped codepoints are partitioned in ascending order, first two
-  sets of 1,800 and then sets of up to 10,400. All mapped codepoints and variable weight ranges are retained.
+  Remaining mapped codepoints were partitioned in ascending order, first two
+  sets of 1,800 and then sets of up to 10,400. The Hans Sans subsets were
+  subdivided with FontTools 4.69.1 by character frequency in the site corpus
+  (codepoint order breaks ties), up to 384 codepoints per common file and 768
+  per other file. All mapped codepoints and variable weight ranges are retained.
   Modified families are named Rabbit Han Sans SC and Rabbit Han Serif SC.
   License and copyright notices in OFL-han-sans.txt and OFL-han-serif.txt.
