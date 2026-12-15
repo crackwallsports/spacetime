@@ -1,10 +1,12 @@
 (() => {
   const root = document.querySelector("[data-archive-root]");
   if (!root) return;
+  const placeholder = document.getElementById("archive-cover-placeholder")?.innerHTML || "";
 
-  const QUERY_KEYS = ["q", "tag", "year", "type", "sort"];
-  const TYPE_OPTIONS = [{ value: "", label: "All types" }, { value: "post", label: "Posts" }, { value: "app", label: "Apps" }];
-  const DEFAULT_SORT = "newest";
+  const FACET_KEYS = ["tag", "date", "type"];
+  const QUERY_KEYS = ["q", ...FACET_KEYS, "sort"];
+  const TYPE_OPTIONS = [{ value: "", label: "All types" }, { value: "post", label: "Posts" }, { value: "reply", label: "Replies" }, { value: "app", label: "Apps" }];
+  const SORT_OPTIONS = [{ value: "relevance", label: "Relevance" }, { value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }];
   const PAGE_SIZE = 30;
   const initialQuery = new URLSearchParams(window.location.search);
   const state = {
@@ -12,6 +14,10 @@
     query: initialQuery,
     page: Math.max(1, Number.parseInt(initialQuery.get("page") || "1", 10) || 1),
   };
+  const bodyIndexUrl = root.dataset.archiveText;
+  let bodyIndex;
+  let bodyRequest;
+  let bodyFailed = false;
   let removeOutsideListener = () => {};
 
   const basePath = new URL(".", window.location.href).pathname.replace(/\/$/, "");
@@ -25,10 +31,15 @@
     const parsed = Date.parse(String(value ?? ""));
     return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
   };
-  const formatDate = (value) => {
+  const dateFormatter = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  const archiveDay = (value) => {
     const parsed = dateValue(value);
-    return parsed === Number.NEGATIVE_INFINITY ? "Undated" : new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(parsed));
+    if (!Number.isFinite(parsed)) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    return new Date(parsed + 8 * 3600_000).toISOString().slice(0, 10);
   };
+  const formatDate = (day) => day ? dateFormatter.format(new Date(day)) : "Undated";
+  const datePrefixes = day => day ? [day.slice(0, 4), day.slice(0, 7), day] : [];
   const compareText = (left, right) => String(left ?? "").localeCompare(String(right ?? ""));
 
   function normalizeEntry(entry) {
@@ -45,14 +56,17 @@
       url: typeof value.url === "string" ? value.url : "",
       title,
       date: typeof value.date === "string" ? value.date : "",
+      day: archiveDay(typeof value.date === "string" ? value.date : ""),
       localOnly: value.localOnly === true,
       tags,
       post: value.post === true,
+      reply: value.post === true && value.reply === true,
+      bodyOnly: value.post === true && value.bodyOnly === true && Boolean(excerpt),
       app: value.app === true,
       excerpt,
       cover: typeof value.cover === "string" ? value.cover : "",
       playback: value.playback === "gif" || value.playback === "video" ? value.playback : "",
-      searchable: [title, excerpt, ...tags].join(" ").toLowerCase(),
+      searchable: [title, ...tags].map(text => text.replace(/\s+/g, " ")),
     };
   }
 
@@ -65,45 +79,225 @@
   }
 
   function hasActiveFilters() {
-    return Boolean(state.query.get("q") || state.query.get("tag") || state.query.get("year") || state.query.get("type") || state.query.get("sort") === "oldest");
+    return QUERY_KEYS.some(key => state.query.has(key));
+  }
+
+  function activeSort() {
+    return state.query.get("sort") || (state.query.has("q") ? "relevance" : "newest");
+  }
+
+  function renderSort() {
+    const current = activeSort();
+    const select = root.querySelector('[data-archive-select="sort"]');
+    select.querySelector("[data-archive-selected]").textContent = SORT_OPTIONS.find(option => option.value === current).label;
+    for (const option of select.querySelectorAll('[role="option"]')) {
+      option.hidden = option.dataset.value === "relevance" && !state.query.has("q");
+      option.setAttribute("aria-selected", String(option.dataset.value === current));
+    }
+  }
+
+  function loadBodyIndex() {
+    bodyFailed = false;
+    bodyRequest = fetch(siteUrl(bodyIndexUrl))
+      .then(async response => {
+        if (!response.ok) throw new Error("Archive text unavailable");
+        const documents = await response.json();
+        if (!Array.isArray(documents) || documents.some(row =>
+          !Array.isArray(row) || row.length !== 2 || row.some(value => typeof value !== "string"))) {
+          throw new Error("Archive text malformed");
+        }
+        bodyIndex = new Map(documents);
+      })
+      .catch(() => { bodyFailed = true; })
+      .finally(() => {
+        bodyRequest = undefined;
+        if (state.query.get("q")) render();
+      });
+  }
+
+  function parseSearch(query) {
+    // Quoted spans can contain whitespace. Only \" and \\ consume the backslash.
+    const tokens = query.match(/(?:\\["\\]|"(?:\\["\\]|[^"\\]|\\(?!["\\]))*(?:"|$)|[^\s"\\]|\\(?!["\\]))+/g) || [];
+    const groups = [[]];
+    const excluded = [];
+    for (const token of tokens) {
+      const group = groups.at(-1);
+      if (token === "OR" && tokens.length > 1) {
+        if (group.length) groups.push([]);
+        continue;
+      }
+      const negative = token.startsWith("-") && token.length > 1;
+      const text = (negative ? token.slice(1) : token)
+        .replace(/\\(["\\])|"/g, (_, escaped) => escaped ?? "")
+        .replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const pattern = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu");
+      (negative ? excluded : group).push(pattern);
+    }
+    return { groups: groups.filter(group => group.length), excluded };
+  }
+
+  function matchEntry(entry, body, { groups, excluded }) {
+    const excerpt = entry.excerpt.replace(/\s+/g, " ");
+    const matchesTitleOrTag = pattern => entry.searchable.some(text => pattern.test(text));
+    if (excluded.some(pattern => matchesTitleOrTag(pattern) || pattern.test(excerpt) || pattern.test(body))) return null;
+
+    if (!groups.length) return { rank: 1, match: null, terms: [] };
+    let best = null;
+    const terms = new Map();
+    for (const group of groups) {
+      let firstMatch;
+      let bodyOnlyMatch;
+      let titleOrTag = false;
+      const matched = group.every(pattern => {
+        const inTitleOrTag = matchesTitleOrTag(pattern);
+        const hit = pattern.exec(body);
+        titleOrTag ||= inTitleOrTag;
+        firstMatch ||= hit;
+        if (hit && !inTitleOrTag && !pattern.test(excerpt)) bodyOnlyMatch ||= hit;
+        return inTitleOrTag || hit || pattern.test(excerpt);
+      });
+      if (!matched) continue;
+      for (const pattern of group) terms.set(pattern.source, pattern);
+      const rank = titleOrTag ? 0 : 1;
+      const match = bodyOnlyMatch || firstMatch;
+      if (!best || rank < best.rank || (rank === best.rank && match && !best.match)) best = { rank, match };
+    }
+    return best && { ...best, terms: [...terms.values()] };
+  }
+
+  function countFacet(counts, values) {
+    counts.set("", (counts.get("") || 0) + 1);
+    for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
   }
 
   function filtered() {
-    const query = (state.query.get("q") || "").trim().toLowerCase();
+    const query = parseSearch(state.query.get("q") || "");
     const tag = state.query.get("tag") || "";
-    const year = state.query.get("year") || "";
+    const date = state.query.get("date") || "";
     const type = TYPE_OPTIONS.find(option => option.value === state.query.get("type"))?.value;
-    const sort = state.query.get("sort") === "oldest" ? "oldest" : DEFAULT_SORT;
+    const sort = activeSort();
     const direction = sort === "oldest" ? 1 : -1;
-    return state.all.filter((entry) => {
-      return (!query || entry.searchable.includes(query)) && (!tag || entry.tags.includes(tag)) && (!year || entry.date.startsWith(year)) && (!type || entry[type]);
-    }).sort((left, right) => {
-      const dateDifference = (dateValue(left.date) - dateValue(right.date)) * direction;
+    const results = [];
+    const facets = { tag: new Map(), date: new Map(), type: new Map() };
+    for (const entry of state.all) {
+      const tagMatches = !tag || entry.tags.includes(tag);
+      const dateMatches = !date || entry.day.startsWith(date);
+      const typeMatches = !type || entry[type];
+      if (Number(!tagMatches) + Number(!dateMatches) + Number(!typeMatches) > 1) continue;
+      const body = bodyIndex?.get(entry.id) || "";
+      const result = matchEntry(entry, body, query);
+      if (!result) continue;
+      // Alternatives in a menu must satisfy the other two filters.
+      if (dateMatches && typeMatches) countFacet(facets.tag, entry.tags);
+      if (tagMatches && typeMatches) countFacet(facets.date, datePrefixes(entry.day));
+      if (tagMatches && dateMatches) countFacet(facets.type, TYPE_OPTIONS.filter(option => option.value && entry[option.value]).map(option => option.value));
+      if (tagMatches && dateMatches && typeMatches) results.push({ entry, body, ...result });
+    }
+    results.sort((left, right) => {
+      const rankDifference = sort === "relevance" ? left.rank - right.rank : 0;
+      if (rankDifference) return rankDifference;
+      const dateDifference = (dateValue(left.entry.date) - dateValue(right.entry.date)) * direction;
       if (dateDifference) return dateDifference;
-      const idDifference = compareText(right.id, left.id);
-      return idDifference || compareText(right.url, left.url);
+      const idDifference = compareText(right.entry.id, left.entry.id);
+      return idDifference || compareText(right.entry.url, left.entry.url);
     });
+    return { results, facets };
   }
 
-  function card(entry) {
+  function renderFacets(facets) {
+    for (const key of FACET_KEYS) {
+      const select = root.querySelector(`[data-archive-select="${key}"]`);
+      const selected = state.query.get(key) || "";
+      for (const option of select.querySelectorAll('[role="option"]')) {
+        const value = option.dataset.value;
+        const count = facets?.[key].get(value) || 0;
+        const outsideDateBranch = key === "date" && (
+          (value.length === 7 && !selected.startsWith(value.slice(0, 4))) ||
+          (value.length === 10 && !selected.startsWith(value.slice(0, 7)))
+        );
+        const hidden = outsideDateBranch || Boolean(facets && value && value !== selected && !count);
+        if (hidden && document.activeElement === option) select.querySelector(".archive-select-trigger")?.focus();
+        option.toggleAttribute("hidden", hidden);
+        if (!hidden) {
+          const label = facets ? `(${count})` : "";
+          const badge = option.querySelector("[data-archive-option-count]");
+          if (badge.textContent !== label) badge.textContent = label;
+        }
+      }
+    }
+  }
+
+  function highlightText(text, pattern) {
+    if (!pattern) return escapeHtml(text);
+    let html = "";
+    let cursor = 0;
+    for (const hit of text.matchAll(pattern)) {
+      html += escapeHtml(text.slice(cursor, hit.index)) + "<mark>" + escapeHtml(hit[0]) + "</mark>";
+      cursor = hit.index + hit[0].length;
+    }
+    return html + escapeHtml(text.slice(cursor));
+  }
+
+  function snippetRange(body, hit) {
+    let start = Math.max(0, hit.index - 24);
+    let end = Math.min(body.length, hit.index + hit[0].length + 52);
+    // Keep surrogate pairs intact at context boundaries.
+    if (/[\uDC00-\uDFFF]/.test(body.charAt(start))) start -= 1;
+    if (/[\uDC00-\uDFFF]/.test(body.charAt(end))) end += 1;
+    return { start, end };
+  }
+
+  function matchSnippets(body, match, terms) {
+    const primary = snippetRange(body, match);
+    const hits = terms.map(pattern => ({ pattern, hit: pattern.exec(body) })).filter(candidate => candidate.hit);
+    for (const { hit } of hits) {
+      const end = hit.index + hit[0].length;
+      if (hit.index < primary.start && end > primary.start) primary.start = hit.index;
+      if (hit.index < primary.end && end > primary.end) primary.end = end;
+    }
+    const text = body.slice(primary.start, primary.end);
+    const extra = hits.find(({ pattern }) => !pattern.test(text));
+    if (!extra) return [primary];
+    const secondary = snippetRange(body, extra.hit);
+    if (extra.hit.index < primary.start) {
+      secondary.end = Math.min(secondary.end, primary.start);
+      return [secondary, primary];
+    }
+    secondary.start = Math.max(secondary.start, primary.end);
+    return [primary, secondary];
+  }
+
+  function card({ entry, body, match, terms }) {
+    const pattern = terms.length ? new RegExp(terms.map(term => term.source).sort((a, b) => b.length - a.length).join("|"), "giu") : null;
+    const excerpts = match
+      ? matchSnippets(body, match, terms).map(({ start, end }) =>
+        '<p class="archive-match">' + (start ? "…" : "") +
+        highlightText(body.slice(start, end).trim(), pattern) + (end < body.length ? "…" : "") + "</p>").join("")
+      : entry.excerpt ? (entry.post ? '<p class="archive-post-excerpt">' : "<p>") + highlightText(entry.excerpt, pattern) + "</p>" : "";
+    const browse = !state.query.has("q");
     const hasCover = Boolean(entry.cover);
     const thumbnailStyle = [entry.coverFit ? `--cover-fit:${entry.coverFit}` : "", entry.coverPosition ? `--cover-position:${entry.coverPosition}` : ""].filter(Boolean).join(";");
-    const media = hasCover ? `<div class="archive-card-media"${thumbnailStyle ? ` style="${thumbnailStyle}"` : ""}><img loading="lazy" decoding="async" src="${escapeHtml(siteUrl(entry.cover))}" alt="${escapeHtml(entry.title || "Page cover")}"></div>` : "";
+    const media = hasCover ? `<div class="archive-card-media"${thumbnailStyle ? ` style="${thumbnailStyle}"` : ""}><img loading="lazy" decoding="async" src="${escapeHtml(siteUrl(entry.cover))}" alt="${escapeHtml(entry.title || "Page cover")}"></div>`
+      : browse ? `<div class="archive-card-media archive-card-cover-placeholder" aria-hidden="true">${placeholder}</div>` : "";
     const displayTags = entry.tags.includes("测试用例")
       ? ["测试用例", ...entry.tags.filter((tag) => tag !== "测试用例")].slice(0, 3)
       : entry.tags.slice(0, 3);
-    const tags = displayTags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
+    const tags = displayTags.map((tag) => `<span>${highlightText(tag, pattern)}</span>`).join("");
     const datetime = entry.date ? ` datetime="${escapeHtml(entry.date)}"` : "";
     const localOnly = entry.localOnly ? '<span class="local-only-badge">Local only</span>' : "";
     const playback = entry.playback ? `<span class="media-playback-badge">${entry.playback === "gif" ? "GIF" : "▶ Video"}</span>` : "";
-    return `<article class="archive-card ${hasCover ? "has-cover" : "text-card"}"><a href="${escapeHtml(siteUrl(entry.url) || "#")}">${media}<div class="archive-card-body"><div class="archive-card-meta"><time${datetime}>${escapeHtml(formatDate(entry.date))}</time>${localOnly}${playback}</div><h2>${escapeHtml(entry.title || "Untitled Page")}</h2>${entry.excerpt ? `<p>${escapeHtml(entry.excerpt)}</p>` : ""}${tags ? `<div class="archive-card-tags">${tags}</div>` : ""}</div></a></article>`;
+    const title = entry.bodyOnly || (browse && !entry.title && excerpts) ? "" : `<h2>${highlightText(entry.title || "Untitled Page", pattern)}</h2>`;
+    const tagRow = tags ? `<div class="archive-card-tags">${tags}</div>` : "";
+    const details = title + excerpts + tagRow;
+    return `<article class="archive-card ${hasCover ? "has-cover" : "text-card"}"${browse ? " data-archive-browse-card" : ""}><a href="${escapeHtml(siteUrl(entry.url) || "#")}">${media}<div class="archive-card-body"><div class="archive-card-meta"><time${datetime}>${escapeHtml(formatDate(entry.day))}</time>${localOnly}${playback}</div>${browse ? `<div class="archive-listing-text">${details}</div>` : details}</div></a></article>`;
   }
 
   function selectControl(key, label, options, selected) {
     const current = options.find((option) => option.value === selected) || options[0];
-    const ariaLabel = key === "tag" ? "Filter by tag" : key === "year" ? "Filter by year" : key === "type" ? "Filter by type" : "Sort Pages";
+    const ariaLabel = key === "tag" ? "Filter by tag" : key === "date" ? "Filter by date" : key === "type" ? "Filter by type" : "Sort Pages";
     const menuId = `archive-${key}-options`;
-    return `<label class="archive-filter"><span>${label}</span><div class="archive-select" data-archive-select="${key}"><button type="button" class="archive-select-trigger" aria-label="${ariaLabel}" aria-haspopup="listbox" aria-controls="${menuId}" aria-expanded="false"><span data-archive-selected>${escapeHtml(current.label)}</span><span class="archive-select-chevron" aria-hidden="true"></span></button><div class="archive-select-menu" id="${menuId}" role="listbox" hidden>${options.map((option) => `<button type="button" role="option" tabindex="-1" aria-selected="${option.value === current.value}" data-value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</button>`).join("")}</div></div></label>`;
+    return `<label class="archive-filter"><span>${label}</span><div class="archive-select" data-archive-select="${key}"><button type="button" class="archive-select-trigger" aria-label="${ariaLabel}" aria-haspopup="listbox" aria-controls="${menuId}" aria-expanded="false"><span data-archive-selected>${escapeHtml(current.label)}</span><span class="archive-select-chevron" aria-hidden="true"></span></button><div class="archive-select-menu" id="${menuId}" role="listbox" hidden>${options.map((option) => `<button type="button" role="option" tabindex="-1" aria-selected="${option.value === current.value}" data-value="${escapeHtml(option.value)}"${key === "date" && option.value ? ` data-date-level="${option.value.length}"` : ""}><span>${escapeHtml(option.label)}</span>${FACET_KEYS.includes(key) ? '<span data-archive-option-count></span>' : ""}</button>`).join("")}</div></div></label>`;
   }
 
   function renderActiveFilters() {
@@ -115,8 +309,9 @@
     if (state.query.get("tag")) filters.push(`<button type="button" data-clear-filter="tag">Tag: ${escapeHtml(state.query.get("tag"))}<span aria-hidden="true"> ×</span></button>`);
     const type = TYPE_OPTIONS.find(option => option.value && option.value === state.query.get("type"));
     if (type) filters.push(`<button type="button" data-clear-filter="type">${escapeHtml(type.label)}<span aria-hidden="true"> ×</span></button>`);
-    if (state.query.get("year")) filters.push(`<button type="button" data-clear-filter="year">Year: ${escapeHtml(state.query.get("year"))}<span aria-hidden="true"> ×</span></button>`);
-    if (state.query.get("sort") === "oldest") filters.push(`<button type="button" data-clear-filter="sort">Sort: Oldest<span aria-hidden="true"> ×</span></button>`);
+    if (state.query.get("date")) filters.push(`<button type="button" data-clear-filter="date">Date: ${escapeHtml(state.query.get("date"))}<span aria-hidden="true"> ×</span></button>`);
+    const sort = SORT_OPTIONS.find(option => option.value === state.query.get("sort"));
+    if (sort) filters.push(`<button type="button" data-clear-filter="sort">Sort: ${sort.label}<span aria-hidden="true"> ×</span></button>`);
     container.hidden = filters.length === 0;
     container.innerHTML = filters.length ? `<div class="archive-active-filter-list">${filters.join("")}</div><button type="button" class="archive-clear-filters" data-archive-clear-filters>Clear filters</button>` : "";
     container.querySelectorAll("[data-clear-filter]").forEach((button) => button.addEventListener("click", () => {
@@ -134,13 +329,36 @@
   }
 
   function render({ focusResults = false } = {}) {
-    const results = filtered();
+    const query = state.query.get("q");
+    renderSort();
+    root.querySelector("[data-archive-clear-search]").hidden = !query;
+    const resultsRoot = root.querySelector("[data-archive-results]");
+    if (query && bodyIndexUrl && !bodyIndex && !bodyFailed && !bodyRequest) loadBodyIndex();
+    if (query && bodyRequest) {
+      renderFacets(null);
+      resultsRoot.innerHTML = "";
+      root.querySelector("[data-archive-count]").textContent = "Loading full-text search…";
+      root.querySelector("[data-archive-page]").textContent = "";
+      root.querySelector(".archive-navigation").hidden = true;
+      renderActiveFilters();
+      updateUrl();
+      if (focusResults) root.querySelector("#archive-results-heading")?.focus({ preventScroll: true });
+      return;
+    }
+    const { results, facets } = filtered();
+    renderFacets(facets);
     const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
     state.page = Math.min(Math.max(1, state.page), totalPages);
     const visible = results.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
-    const resultsRoot = root.querySelector("[data-archive-results]");
     const emptyMessage = state.all.length ? "No Pages match these filters." : "No published Pages yet.";
     resultsRoot.innerHTML = visible.length ? visible.map(card).join("") : `<div class="archive-empty"><p>${emptyMessage}</p>${hasActiveFilters() ? '<button type="button" class="archive-clear-filters" data-archive-clear-filters>Clear filters</button>' : ""}</div>`;
+    if (query && bodyFailed) {
+      resultsRoot.insertAdjacentHTML("afterbegin", '<div class="archive-empty"><p role="status">Full-text search unavailable. Showing title, tag, and excerpt matches.</p><button type="button" class="archive-state-action" data-archive-text-retry>Retry full-text search</button></div>');
+      resultsRoot.querySelector("[data-archive-text-retry]").addEventListener("click", () => {
+        loadBodyIndex();
+        render({ focusResults: true });
+      });
+    }
     root.querySelector("[data-archive-count]").textContent = `${results.length} Page${results.length === 1 ? "" : "s"}`;
     root.querySelector("[data-archive-page]").textContent = `Page ${state.page} of ${totalPages}`;
     const navigation = root.querySelector(".archive-navigation");
@@ -155,8 +373,6 @@
     }).join("");
     root.querySelector("[data-archive-prev]").disabled = state.page <= 1;
     root.querySelector("[data-archive-next]").disabled = state.page >= totalPages;
-    const clearSearch = root.querySelector("[data-archive-clear-search]");
-    if (clearSearch) clearSearch.hidden = !state.query.get("q");
     renderActiveFilters();
     resultsRoot.querySelector("[data-archive-clear-filters]")?.addEventListener("click", () => {
       state.query = new URLSearchParams();
@@ -176,33 +392,42 @@
     const query = state.query.get("q")?.trim() || "";
     if (query) state.query.set("q", query);
     else state.query.delete("q");
-    for (const key of ["tag", "year", "type"]) {
+    if (!state.query.has("date") && state.query.has("year")) state.query.set("date", state.query.get("year"));
+    state.query.delete("year");
+    for (const key of FACET_KEYS) {
       const value = state.query.get(key) || "";
-      if (!options[key].some((option) => option.value === value)) state.query.delete(key);
+      if (!value || !options[key].some((option) => option.value === value)) state.query.delete(key);
     }
     if (!["newest", "oldest"].includes(state.query.get("sort"))) state.query.delete("sort");
   }
 
   function controls() {
-    const years = [...new Set(state.all.map((entry) => entry.date.slice(0, 4)).filter((year) => /^\d{4}$/.test(year)))].sort().reverse();
+    const dates = [...new Set(state.all.flatMap(entry => datePrefixes(entry.day)))].sort((left, right) => {
+      if (right.startsWith(left) && right.length > left.length) return -1;
+      if (left.startsWith(right) && left.length > right.length) return 1;
+      return right.localeCompare(left);
+    });
     const tags = [...new Set(state.all.flatMap((entry) => entry.tags))].sort((left, right) => left.localeCompare(right));
     const options = {
       type: TYPE_OPTIONS,
       tag: [{ value: "", label: "All tags" }, ...tags.map((tag) => ({ value: tag, label: tag }))],
-      year: [{ value: "", label: "All years" }, ...years.map((year) => ({ value: year, label: year }))],
+      date: [{ value: "", label: "All dates" }, ...dates.map(value => ({ value, label: value }))],
     };
     normalizeQuery(options);
     removeOutsideListener();
-    const sortOptions = [{ value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }];
-    root.innerHTML = `<section class="archive-controls"><label class="archive-search"><span>Search</span><div class="archive-search-field"><input data-archive-query aria-label="Search title, tag, or excerpt" type="search" placeholder="Title, tag, or excerpt" value="${escapeHtml(state.query.get("q") || "")}"><button type="button" data-archive-clear-search aria-label="Clear search" hidden>Clear</button></div></label>${selectControl("tag", "Tag", options.tag, state.query.get("tag") || "")}${selectControl("year", "Year", options.year, state.query.get("year") || "")}${selectControl("type", "Type", options.type, state.query.get("type") || "")}${selectControl("sort", "Sort", sortOptions, state.query.get("sort") || DEFAULT_SORT)}</section><div class="archive-active-filters" data-archive-active-filters hidden></div><div class="archive-summary" role="status" aria-live="polite"><strong data-archive-count></strong><span data-archive-page></span></div><h2 id="archive-results-heading" class="archive-visually-hidden" tabindex="-1">Archive results</h2><section class="archive-results" aria-live="polite" aria-labelledby="archive-results-heading" data-archive-results></section><nav class="archive-navigation" aria-label="Archive pagination"><button data-archive-prev aria-label="Previous Archive page" type="button"><span class="archive-page-arrow" aria-hidden="true">‹</span><span class="archive-page-label">Previous</span></button><span class="archive-page-buttons" data-archive-page-buttons></span><button data-archive-next aria-label="Next Archive page" type="button"><span class="archive-page-label">Next</span><span class="archive-page-arrow" aria-hidden="true">›</span></button></nav>`;
+    const syntaxOpen = root.querySelector(".archive-search-syntax")?.open;
+    root.innerHTML = `<section class="archive-controls"><label class="archive-search"><span>Search</span><div class="archive-search-field"><input data-archive-query aria-label="Search title, tags, or full text" type="search" placeholder="Title, tags, or full text" value="${escapeHtml(state.query.get("q") || "")}"><button type="button" data-archive-clear-search aria-label="Clear search" hidden>Clear</button></div></label>${selectControl("tag", "Tag", options.tag, state.query.get("tag") || "")}${selectControl("date", "Date", options.date, state.query.get("date") || "")}${selectControl("type", "Type", options.type, state.query.get("type") || "")}${selectControl("sort", "Sort", SORT_OPTIONS, activeSort())}</section><details class="archive-search-syntax"${syntaxOpen ? " open" : ""}><summary>Search syntax</summary><p>Use spaces for all terms, uppercase <code>OR</code> for alternatives, <code>-term</code> to exclude, and double quotes for phrases. Use <code>&#92;&quot;</code> for a literal quote and <code>&#92;&#92;</code> for a backslash.</p></details><div class="archive-active-filters" data-archive-active-filters hidden></div><div class="archive-summary" role="status" aria-live="polite"><strong data-archive-count></strong><span data-archive-page></span></div><h2 id="archive-results-heading" class="archive-visually-hidden" tabindex="-1">Archive results</h2><section class="archive-results" aria-live="polite" aria-labelledby="archive-results-heading" data-archive-results></section><nav class="archive-navigation" aria-label="Archive pagination"><button data-archive-prev aria-label="Previous Archive page" type="button"><span class="archive-page-arrow" aria-hidden="true">‹</span><span class="archive-page-label">Previous</span></button><span class="archive-page-buttons" data-archive-page-buttons></span><button data-archive-next aria-label="Next Archive page" type="button"><span class="archive-page-label">Next</span><span class="archive-page-arrow" aria-hidden="true">›</span></button></nav>`;
     const query = root.querySelector("[data-archive-query]");
-    query.addEventListener("input", () => {
+    const updateQuery = () => {
       const value = query.value.trim();
+      if (value === (state.query.get("q") || "")) return;
       if (value) state.query.set("q", value);
       else state.query.delete("q");
       state.page = 1;
       render();
-    });
+    };
+    query.addEventListener("input", event => { if (!event.isComposing) updateQuery(); });
+    query.addEventListener("compositionend", updateQuery);
     root.querySelector("[data-archive-clear-search]").addEventListener("click", () => {
       state.query.delete("q");
       state.page = 1;
@@ -233,15 +458,23 @@
       select.querySelectorAll('[role="option"]').forEach((option) => option.addEventListener("click", () => {
         const key = select.dataset.archiveSelect;
         const value = option.dataset.value || "";
-        if (value) state.query.set(key, value);
+        if (value && !(key === "sort" && value === "relevance")) state.query.set(key, value);
         else state.query.delete(key);
         state.page = 1;
         closeMenus();
         controls();
-        render({ focusResults: true });
+        const drillDown = key === "date" && (value.length === 4 || value.length === 7);
+        render({ focusResults: !drillDown });
+        if (drillDown) {
+          const dateSelect = root.querySelector('[data-archive-select="date"]');
+          const hasChildren = [...dateSelect.querySelectorAll('[role="option"]:not([hidden])')]
+            .some(child => child.dataset.value.startsWith(value + "-"));
+          if (hasChildren) openMenu(dateSelect, true);
+          else root.querySelector("#archive-results-heading")?.focus({ preventScroll: true });
+        }
       }));
       select.querySelectorAll('[role="option"]').forEach((option) => option.addEventListener("keydown", (event) => {
-        const optionList = [...select.querySelectorAll('[role="option"]')];
+        const optionList = [...select.querySelectorAll('[role="option"]:not([hidden])')];
         const index = optionList.indexOf(option);
         if (event.key === "ArrowDown") { event.preventDefault(); optionList[(index + 1) % optionList.length].focus(); }
         if (event.key === "ArrowUp") { event.preventDefault(); optionList[(index - 1 + optionList.length) % optionList.length].focus(); }
@@ -299,8 +532,14 @@
   root.addEventListener("error", (event) => {
     const media = event.target.closest?.(".archive-card-media");
     const card = media?.closest(".archive-card");
-    if (!card?.querySelector(".media-playback-badge")) return;
-    event.target.hidden = true;
+    if (!card || !event.target.matches("img")) return;
+    if (card.hasAttribute("data-archive-browse-card")) {
+      media.classList.add("archive-card-cover-placeholder");
+      media.setAttribute("aria-hidden", "true");
+      media.innerHTML = placeholder;
+    } else {
+      media.remove();
+    }
   }, true);
   loadIndex();
 })();
