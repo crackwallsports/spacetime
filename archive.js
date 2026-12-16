@@ -1,6 +1,7 @@
 (() => {
   const root = document.querySelector("[data-archive-root]");
-  if (!root) return;
+  const lab = document.querySelector("[data-lab]");
+  if (!root && !lab) return;
   const placeholder = document.getElementById("archive-cover-placeholder")?.innerHTML || "";
 
   const FACET_KEYS = ["tag", "date", "type"];
@@ -14,7 +15,7 @@
     query: initialQuery,
     page: Math.max(1, Number.parseInt(initialQuery.get("page") || "1", 10) || 1),
   };
-  const bodyIndexUrl = root.dataset.archiveText;
+  const bodyIndexUrl = (root || lab).dataset.archiveText;
   let bodyIndex;
   let bodyRequest;
   let bodyFailed = false;
@@ -96,18 +97,21 @@
     }
   }
 
+  async function fetchBodyIndex(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Archive text unavailable");
+    const documents = await response.json();
+    if (!Array.isArray(documents) || documents.some(row =>
+      !Array.isArray(row) || row.length !== 2 || row.some(value => typeof value !== "string"))) {
+      throw new Error("Archive text malformed");
+    }
+    return new Map(documents);
+  }
+
   function loadBodyIndex() {
     bodyFailed = false;
-    bodyRequest = fetch(siteUrl(bodyIndexUrl))
-      .then(async response => {
-        if (!response.ok) throw new Error("Archive text unavailable");
-        const documents = await response.json();
-        if (!Array.isArray(documents) || documents.some(row =>
-          !Array.isArray(row) || row.length !== 2 || row.some(value => typeof value !== "string"))) {
-          throw new Error("Archive text malformed");
-        }
-        bodyIndex = new Map(documents);
-      })
+    bodyRequest = fetchBodyIndex(siteUrl(bodyIndexUrl))
+      .then(documents => { bodyIndex = documents; })
       .catch(() => { bodyFailed = true; })
       .finally(() => {
         bodyRequest = undefined;
@@ -194,15 +198,17 @@
       if (tagMatches && dateMatches) countFacet(facets.type, TYPE_OPTIONS.filter(option => option.value && entry[option.value]).map(option => option.value));
       if (tagMatches && dateMatches && typeMatches) results.push({ entry, body, ...result });
     }
-    results.sort((left, right) => {
-      const rankDifference = sort === "relevance" ? left.rank - right.rank : 0;
-      if (rankDifference) return rankDifference;
-      const dateDifference = (dateValue(left.entry.date) - dateValue(right.entry.date)) * direction;
-      if (dateDifference) return dateDifference;
-      const idDifference = compareText(right.entry.id, left.entry.id);
-      return idDifference || compareText(right.entry.url, left.entry.url);
-    });
+    results.sort((left, right) => compareResults(left, right, sort, direction));
     return { results, facets };
+  }
+
+  function compareResults(left, right, sort = "relevance", direction = -1) {
+    const rankDifference = sort === "relevance" ? left.rank - right.rank : 0;
+    if (rankDifference) return rankDifference;
+    const dateDifference = (dateValue(left.entry.date) - dateValue(right.entry.date)) * direction;
+    if (dateDifference) return dateDifference;
+    const idDifference = compareText(right.entry.id, left.entry.id);
+    return idDifference || compareText(right.entry.url, left.entry.url);
   }
 
   function renderFacets(facets) {
@@ -497,6 +503,26 @@
       render({ focusResults: true });
       root.querySelector(".archive-summary").scrollIntoView({ block: "start", behavior: "instant" });
     });
+  }
+
+  if (!root) {
+    window.rabbitArchiveSearch = {
+      loadBodyIndex: () => fetchBodyIndex(siteUrl(bodyIndexUrl)),
+      prepare: entries => entries.map(normalizeEntry),
+      find(entries, query, documents, limit) {
+        const parsed = parseSearch(query);
+        return entries.flatMap(entry => {
+          const body = documents?.get(entry.id) || "";
+          const result = matchEntry(entry, body, parsed);
+          return result ? [{ entry, body, ...result }] : [];
+        }).sort((left, right) => compareResults(left, right)).slice(0, limit).map(({ entry, body, match, terms }) => ({
+          entry,
+          snippet: match ? matchSnippets(body, match, terms)
+            .map(({ start, end }) => body.slice(start, end).trim()).join(" … ") : entry.excerpt,
+        }));
+      },
+    };
+    return;
   }
 
   window.addEventListener("popstate", () => {
