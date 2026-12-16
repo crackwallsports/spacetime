@@ -59,9 +59,18 @@
     <button class="lab-search-button" type="button" aria-haspopup="dialog">Search Pages <kbd>⌘K</kbd></button>
     <div class="lab-viewport" role="region" aria-label="Lab canvas" tabindex="0">
       <div class="lab-stage">
-        <div class="lab-empty"><h1>Lab</h1><p>Find a Page and add it to the canvas.</p></div>
       </div>
     </div>
+    <div class="lab-empty"><h1>Lab</h1><p>Find a Page and add it to the canvas.</p></div>
+    <aside class="lab-map" aria-label="Canvas navigation" hidden>
+      <svg class="lab-map-image" aria-hidden="true"></svg>
+      <div class="lab-map-tools">
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" data-zoom="reset" aria-label="Reset zoom">100%</button>
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="fit" aria-label="Show all cards" title="Show all cards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+      </div>
+    </aside>
     <p class="lab-announcement" role="status"></p>
     <dialog class="lab-search" aria-labelledby="lab-search-title">
       <form method="dialog">
@@ -90,6 +99,7 @@
           <button type="button" class="lab-outline" aria-expanded="false" aria-label="Outline" data-tip="Outline" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
           <a class="lab-original" aria-label="Open original" data-tip="Open original"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
           <button type="button" class="lab-remove" aria-label="Remove card" data-tip="Remove card"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button type="button" class="lab-fit-height" aria-label="Fit card height" data-tip="Fit card height" hidden disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16M4 20h16M12 7v10m-3-7 3-3 3 3m-6 4 3 3 3-3"/></svg></button>
           <button type="button" class="lab-resize" aria-label="Resize card with arrow keys" data-tip="Resize card" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18L18 6M12 18l6-6m-1 6h1v-1"/></svg></button>
         </div>
       </section>

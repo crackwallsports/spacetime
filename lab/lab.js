@@ -19,6 +19,12 @@
   const storageKey = `rabbit-lab:v1:${location.pathname}`;
   const cards = new Map();
   const gutter = 16;
+  const camera = { x: 0, y: 0, scale: 1 };
+  const map = lab.querySelector(".lab-map");
+  const mapImage = map.querySelector("svg");
+  const zoomReset = map.querySelector('[data-zoom="reset"]');
+  let mapFrame;
+  let mapDrag;
   let topLayer = 0;
   let cardSequence = 0;
   let saveTimer;
@@ -48,9 +54,8 @@
     clearTimeout(saveTimer);
     try {
       localStorage.setItem(storageKey, JSON.stringify({
-        cards: [...cards.values()].map(({ entry, x, y, expanded, size }) => ({ id: entry.id, x, y, expanded, size })),
-        left: viewport.scrollLeft,
-        top: viewport.scrollTop,
+        cards: [...cards.values()].sort((a, b) => a.layer - b.layer).map(({ entry, x, y, expanded, size }) => ({ id: entry.id, x, y, expanded, size })),
+        camera,
       }));
     } catch {
       // The canvas still works when browser storage is unavailable.
@@ -62,31 +67,81 @@
     saveTimer = setTimeout(save, 140);
   }
 
-  function resizeStage() {
-    let width = viewport.clientWidth;
-    let height = viewport.clientHeight - stage.offsetTop;
-    for (const card of cards.values()) {
-      width = Math.max(width, card.x + card.node.offsetWidth + gutter);
-      height = Math.max(height, card.y + card.node.offsetHeight + gutter);
-    }
-    stage.style.width = `${width}px`;
-    stage.style.height = `${height}px`;
-    empty.hidden = cards.size > 0;
+  function visibleBounds() {
+    return { x: camera.x, y: camera.y, width: viewport.clientWidth / camera.scale, height: viewport.clientHeight / camera.scale };
   }
 
-  const sizeObserver = new ResizeObserver(resizeStage);
+  function cardBounds(card) {
+    return { x: card.x, y: card.y, width: card.node.offsetWidth, height: card.node.offsetHeight };
+  }
+
+  function boundsOf(boxes) {
+    const left = Math.min(...boxes.map(box => box.x));
+    const top = Math.min(...boxes.map(box => box.y));
+    const right = Math.max(...boxes.map(box => box.x + box.width));
+    const bottom = Math.max(...boxes.map(box => box.y + box.height));
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  function updateMap() {
+    empty.hidden = cards.size > 0;
+    map.hidden = cards.size === 0;
+    if (mapFrame !== undefined || map.hidden) return;
+    mapFrame = requestAnimationFrame(() => {
+      mapFrame = undefined;
+      const boxes = [...cards.values()].map(cardBounds);
+      const visible = visibleBounds();
+      const area = boundsOf([...boxes, visible]);
+      const pad = Math.max(area.width, area.height) * .04;
+      if (!mapDrag) mapImage.setAttribute("viewBox", `${area.x - pad} ${area.y - pad} ${area.width + 2 * pad} ${area.height + 2 * pad}`);
+      const rectangles = [...boxes, visible].map((box, index) => {
+        const rectangle = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        for (const [key, value] of Object.entries(box)) rectangle.setAttribute(key, value);
+        if (index === boxes.length) rectangle.setAttribute("class", "lab-map-view");
+        return rectangle;
+      });
+      mapImage.replaceChildren(...rectangles);
+      zoomReset.textContent = `${Math.round(camera.scale * 100)}%`;
+      zoomReset.setAttribute("aria-label", `Reset zoom, currently ${zoomReset.textContent}`);
+    });
+  }
+
+  const sizeObserver = new ResizeObserver(updateMap);
   sizeObserver.observe(viewport);
 
+  function setCamera(x, y, scale = camera.scale) {
+    Object.assign(camera, { x, y, scale });
+    stage.style.transform = `translate(${-x * scale}px, ${-y * scale}px) scale(${scale})`;
+    updateMap();
+    scheduleSave();
+  }
+
+  function zoomAt(scale, x = viewport.clientWidth / 2, y = viewport.clientHeight / 2) {
+    const next = Math.min(3, Math.max(Math.min(camera.scale, .05), scale));
+    setCamera(camera.x + x / camera.scale - x / next, camera.y + y / camera.scale - y / next, next);
+  }
+
+  function fitCards() {
+    if (!cards.size) return;
+    const { x, y, width, height } = boundsOf([...cards.values()].map(cardBounds));
+    const available = Math.max(1, viewport.clientHeight - 64 - map.offsetHeight - 24);
+    const scale = Math.min(1, Math.max(1, viewport.clientWidth - 32) / width, available / height);
+    setCamera(x + width / 2 - viewport.clientWidth / (2 * scale),
+      y + height / 2 - (64 + available / 2) / scale, scale);
+  }
+
+  function raise(card) {
+    card.layer = ++topLayer;
+    card.node.style.zIndex = card.layer;
+    scheduleSave();
+  }
+
   function place(card, x, y) {
-    card.x = Math.round(Math.max(gutter, x));
-    card.y = Math.round(Math.max(gutter, y));
+    card.x = Math.round(x);
+    card.y = Math.round(y);
     card.node.style.left = `${card.x}px`;
     card.node.style.top = `${card.y}px`;
-    empty.hidden = true;
-    const right = card.x + card.node.offsetWidth + gutter;
-    const bottom = card.y + card.node.offsetHeight + gutter;
-    if (right > stage.clientWidth) stage.style.width = `${right}px`;
-    if (bottom > stage.clientHeight) stage.style.height = `${bottom}px`;
+    updateMap();
   }
 
   function nextPosition(node, source) {
@@ -97,13 +152,13 @@
       || y >= card.y + card.node.offsetHeight + gutter || y + height + gutter <= card.y);
     if (source) {
       const right = source.x + source.node.offsetWidth + gutter;
-      if (right + width <= viewport.scrollLeft + viewport.clientWidth && fits(right, source.y)) return [right, source.y];
+      if (right + width <= camera.x + viewport.clientWidth / camera.scale && fits(right, source.y)) return [right, source.y];
       const below = source.y + source.node.offsetHeight + gutter;
       if (fits(source.x, below)) return [source.x, below];
     }
-    const left = viewport.scrollLeft + gutter;
-    const top = Math.max(0, viewport.scrollTop - stage.offsetTop) + gutter;
-    const columns = Math.max(1, Math.floor((viewport.clientWidth - gutter) / (width + gutter)));
+    const left = camera.x + gutter / camera.scale;
+    const top = camera.y + 80 / camera.scale;
+    const columns = Math.max(1, Math.floor((viewport.clientWidth / camera.scale - gutter) / (width + gutter)));
     for (let row = 0; ; row += 1) {
       const y = top + row * (height + gutter);
       for (let column = 0; column < columns; column += 1) {
@@ -114,16 +169,26 @@
   }
 
   function reveal(card, focus = true) {
-    card.node.style.zIndex = ++topLayer;
+    raise(card);
     if (focus) card.handle.focus({ preventScroll: true });
-    card.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const view = visibleBounds();
+    const box = cardBounds(card);
+    const padding = gutter / camera.scale;
+    const top = 64 / camera.scale;
+    const right = view.x + view.width - padding;
+    const bottom = view.y + view.height - padding;
+    const x = box.x < view.x + padding || box.width > view.width - padding * 2
+      ? box.x - padding : Math.max(view.x, box.x + box.width - (right - view.x));
+    const y = box.y < view.y + top || box.height > view.height - top - padding
+      ? box.y - top : Math.max(view.y, box.y + box.height - (bottom - view.y));
+    if (x !== view.x || y !== view.y) setCamera(x, y);
     for (const active of stage.querySelectorAll(".is-highlighted")) active.classList.remove("is-highlighted");
     card.node.classList.add("is-highlighted");
     clearTimeout(card.highlightTimer);
     card.highlightTimer = setTimeout(() => card.node.classList.remove("is-highlighted"), 1100);
   }
 
-  function bindDrag(handle, capturePosition, move, finish = () => {}) {
+  function bindDrag(handle, capturePosition, move, finish = () => {}, settle) {
     handle.addEventListener("pointerdown", event => {
       if (!event.isPrimary || event.button !== 0) return;
       const position = capturePosition(event);
@@ -132,10 +197,11 @@
       const listeners = new AbortController();
       const options = { signal: listeners.signal };
       let moved = false;
-      const stop = () => {
+      const stop = update => {
         listeners.abort();
         handle.classList.remove("is-dragging");
         if (moved) finish();
+        settle?.(position, moved, update.type === "pointerup");
       };
       window.addEventListener("pointermove", update => {
         if (update.pointerId !== pointerId) return;
@@ -148,19 +214,105 @@
       }, options);
       for (const type of ["pointerup", "pointercancel"]) {
         window.addEventListener(type, update => {
-          if (update.pointerId === pointerId) stop();
+          if (update.pointerId === pointerId) stop(update);
         }, options);
       }
       window.addEventListener("blur", stop, options);
     });
   }
 
-  bindDrag(viewport, event => event.target === viewport || event.target === stage || event.target.closest(".lab-empty")
-    ? [viewport.scrollLeft, viewport.scrollTop] : null, ([left, top], dx, dy) => {
-    viewport.scrollLeft = left - dx;
-    viewport.scrollTop = top - dy;
+  const background = event => !event.target.closest(".lab-card");
+  bindDrag(viewport, event => event.pointerType !== "touch" && background(event)
+    ? [camera.x, camera.y] : null, ([x, y], dx, dy) => {
+    setCamera(x - dx / camera.scale, y - dy / camera.scale);
   }, save);
-  viewport.addEventListener("scroll", scheduleSave, { passive: true });
+
+  viewport.addEventListener("wheel", event => {
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      zoomAt(camera.scale * Math.exp(-event.deltaY * unit * .008), event.clientX, event.clientY);
+    } else if (!event.target.closest(".lab-card-content, .lab-outline-panel")) {
+      event.preventDefault();
+      setCamera(camera.x + event.deltaX * unit / camera.scale, camera.y + event.deltaY * unit / camera.scale);
+    }
+  }, { passive: false });
+
+  const touches = new Map();
+  const touchPoint = event => ({ x: event.clientX, y: event.clientY });
+  function gesture() {
+    const [first, second = first] = touches.values();
+    return {
+      x: (first.x + second.x) / 2,
+      y: (first.y + second.y) / 2,
+      distance: Math.hypot(first.x - second.x, first.y - second.y),
+    };
+  }
+  viewport.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch" || !background(event)) return;
+    touches.set(event.pointerId, touchPoint(event));
+    viewport.setPointerCapture(event.pointerId);
+  });
+  viewport.addEventListener("pointermove", event => {
+    if (!touches.has(event.pointerId)) return;
+    const before = gesture();
+    touches.set(event.pointerId, touchPoint(event));
+    const after = gesture();
+    if (before.distance > 0 && after.distance > 0) zoomAt(camera.scale * after.distance / before.distance, before.x, before.y);
+    setCamera(camera.x + (before.x - after.x) / camera.scale, camera.y + (before.y - after.y) / camera.scale);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    viewport.addEventListener(type, event => touches.delete(event.pointerId));
+  }
+
+  // Safari trackpads report pinch as a gesture rather than a modified wheel event.
+  let gestureScale = 1;
+  viewport.addEventListener("gesturestart", event => {
+    gestureScale = camera.scale;
+    event.preventDefault();
+  });
+  viewport.addEventListener("gesturechange", event => {
+    event.preventDefault();
+    zoomAt(gestureScale * event.scale, event.clientX, event.clientY);
+  });
+
+  viewport.addEventListener("keydown", event => {
+    if (event.target !== viewport) return;
+    const movement = { ArrowLeft: [-64, 0], ArrowRight: [64, 0], ArrowUp: [0, -64], ArrowDown: [0, 64] }[event.key];
+    if (!movement) return;
+    event.preventDefault();
+    setCamera(camera.x + movement[0] / camera.scale, camera.y + movement[1] / camera.scale);
+  });
+
+  bindDrag(mapImage, event => {
+    const matrix = mapImage.getScreenCTM().inverse();
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
+    const view = visibleBounds();
+    const inside = event.target.classList.contains("lab-map-view");
+    mapDrag = true;
+    return {
+      matrix, point,
+      offsetX: inside ? point.x - view.x : view.width / 2,
+      offsetY: inside ? point.y - view.y : view.height / 2,
+    };
+  }, ({ matrix, point, offsetX, offsetY }, dx, dy) => {
+    setCamera(point.x + dx * matrix.a - offsetX, point.y + dy * matrix.d - offsetY);
+  }, save, ({ point }, moved, released) => {
+    mapDrag = false;
+    if (!moved && released) {
+      const view = visibleBounds();
+      setCamera(point.x - view.width / 2, point.y - view.height / 2);
+    }
+    updateMap();
+  });
+
+  map.addEventListener("click", event => {
+    const action = event.target.closest("[data-zoom]")?.dataset.zoom;
+    if (action === "fit") fitCards();
+    if (action === "reset") zoomAt(1);
+    if (action === "in") zoomAt(camera.scale * 1.25);
+    if (action === "out") zoomAt(camera.scale / 1.25);
+  });
   window.addEventListener("pagehide", save);
 
   function insertBody(card, html) {
@@ -218,7 +370,7 @@
         target.focus({ preventScroll: true });
       }
       const scroller = card.body.parentElement;
-      scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollTop += (target.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / camera.scale;
     }
   }
 
@@ -243,6 +395,7 @@
     card.expandButton.querySelector(".lab-icon-expand").hidden = expanded;
     card.expandButton.querySelector(".lab-icon-collapse").hidden = !expanded;
     card.resizeHandle.hidden = !expanded;
+    card.fitHeight.hidden = !expanded;
     card.outlineButton.hidden = !expanded || !card.outlinePanel.firstChild;
     if (!expanded) setOutline(card, false);
     card.excerpt.hidden = expanded;
@@ -254,6 +407,7 @@
         if (!response.ok) throw new Error("Page unavailable");
         insertBody(card, await response.text());
         card.loaded = true;
+        card.fitHeight.disabled = false;
       }).catch(() => {
         const retry = document.createElement("button");
         retry.type = "button";
@@ -298,6 +452,7 @@
       outlineButton: node.querySelector(".lab-outline"),
       outlinePanel: node.querySelector(".lab-outline-panel"),
       resizeHandle: node.querySelector(".lab-resize"),
+      fitHeight: node.querySelector(".lab-fit-height"),
       expanded: false,
     };
     handle.textContent = entry.title;
@@ -305,7 +460,7 @@
     node.setAttribute("aria-label", entry.title);
     card.excerpt.textContent = entry.excerpt;
     node.querySelector(".lab-original").href = entry.url;
-    node.style.zIndex = ++topLayer;
+    raise(card);
     cards.set(entry.id, card);
     stage.append(node);
     const coordinates = restored ? [restored.x, restored.y] : nextPosition(node, source);
@@ -323,21 +478,30 @@
       sizeObserver.unobserve(node);
       cards.delete(entry.id);
       node.remove();
-      resizeStage();
+      updateMap();
       status.textContent = `Removed ${entry.title} from the canvas.`;
       searchButton.focus({ preventScroll: true });
       save();
     });
-    node.addEventListener("focusin", () => { node.style.zIndex = ++topLayer; });
+    node.addEventListener("focusin", () => raise(card));
+    node.addEventListener("pointerdown", () => raise(card));
     card.body.addEventListener("click", event => openBodyLink(event, card));
-    bindDrag(handle, () => [card.x, card.y], ([x, y], dx, dy) => place(card, x + dx, y + dy), save);
+    bindDrag(handle, () => [card.x, card.y], ([x, y], dx, dy) => place(card, x + dx / camera.scale, y + dy / camera.scale), save);
     const dimensions = () => [node.offsetWidth, node.offsetHeight];
     const rememberSize = () => {
       card.size = { width: node.offsetWidth, height: node.offsetHeight };
       sizeCard(card, card.size.width, card.size.height);
       save();
     };
-    bindDrag(card.resizeHandle, dimensions, ([width, height], dx, dy) => sizeCard(card, width + dx, height + dy), rememberSize);
+    bindDrag(card.resizeHandle, dimensions, ([width, height], dx, dy) => sizeCard(card, width + dx / camera.scale, height + dy / camera.scale), rememberSize);
+    card.fitHeight.addEventListener("click", () => {
+      const content = card.body.parentElement;
+      const { paddingTop, paddingBottom } = getComputedStyle(content);
+      const chrome = node.offsetHeight - content.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
+      const available = (viewport.clientHeight - 88) / camera.scale;
+      sizeCard(card, node.offsetWidth, Math.min(available, card.body.offsetHeight + chrome));
+      rememberSize();
+    });
     for (const control of [handle, card.resizeHandle]) {
       control.addEventListener("keydown", event => {
         const step = event.shiftKey ? 64 : 16;
@@ -463,13 +627,18 @@
 
   try {
     const layout = JSON.parse(localStorage.getItem(storageKey));
+    const previous = layout?.camera;
+    const current = previous && [previous.x, previous.y, previous.scale].every(Number.isFinite) && previous.scale > 0;
+    if (current) setCamera(previous.x, previous.y, previous.scale);
+    else setCamera(Number(layout?.left) || 0, Number(layout?.top) || 0);
     for (const restored of layout?.cards || []) {
       const entry = byId.get(restored.id);
-      if (entry && Number.isFinite(restored.x) && Number.isFinite(restored.y)) add(entry, { restored });
+      if (entry && Number.isFinite(restored.x) && Number.isFinite(restored.y)) {
+        add(entry, { restored: { ...restored, y: restored.y + (current ? 0 : 64) } });
+      }
     }
-    resizeStage();
-    if (layout) viewport.scrollTo(layout.left || 0, layout.top || 0);
   } catch {
-    resizeStage();
+    // Start with an empty canvas if browser storage is unavailable.
   }
+  updateMap();
 })();
